@@ -22,7 +22,7 @@ Keep this document current. It is a priority guide, not a requirement to follow 
 - [x] Implement `POST /api/eval/token` with the exact challenge contract. (Returns `{"token"}`; rejects invalid profiles with 400; smoke-tested.)
 - [x] Implement all eight MCP tools with typed schemas and per-user bearer authentication. (8 required + `update_cart_item`/`clear_cart` helpers; zod input+output schemas; smoke-tested.)
 - [x] Expose `/mcp` over Streamable HTTP and verify it using a real MCP client or MCP Inspector where possible. (Stateless `WebStandardStreamableHTTPServerTransport`, verified with a real SDK client: list, search→menu→cart→preview→place→track→cancel.)
-- [ ] Prove the deployment can handle the MCP endpoint and token flow early; resolve blockers before building extensive UI. (Local proof done; Vercel deploy + production migrate/seed still pending.)
+- [x] Prove the deployment can handle the MCP endpoint and token flow early; resolve blockers before building extensive UI. (Fixed 2026-12-21: production `public` schema was empty — Vercel build never ran `migrate deploy`. Root cause, not code. Applied both migrations + repeatable seed to production; verified live token issue, MCP initialize, tools/list, and `search_restaurants` on the deployed URL. Regression gate: `npm run db:verify`.)
 
 ## Phase 3 — Order lifecycle and Genie (P1)
 - [ ] Implement status progression and track/cancel policies.
