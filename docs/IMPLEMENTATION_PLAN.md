@@ -25,21 +25,21 @@ Keep this document current. It is a priority guide, not a requirement to follow 
 - [x] Prove the deployment can handle the MCP endpoint and token flow early; resolve blockers before building extensive UI. (Fixed 2026-12-21: production `public` schema was empty — Vercel build never ran `migrate deploy`. Root cause, not code. Applied both migrations + repeatable seed to production; verified live token issue, MCP initialize, tools/list, and `search_restaurants` on the deployed URL. Regression gate: `npm run db:verify`.)
 
 ## Phase 3 — Order lifecycle and Genie (P1)
-- [ ] Implement status progression and track/cancel policies.
-- [ ] Build the streaming chat agent on the same MCP tools.
-- [ ] Show visible tool activity and a live cart/preview.
-- [ ] Support multi-turn edits and one concise clarifying question when needed.
-- [ ] Require explicit user confirmation before placement and repeat confirmation when the total exceeds ₹2,000.
-- [ ] Test browser-facing flows with Lightpanda MCP if accessible to the coding agent; otherwise report the limitation and use available alternatives.
+- [x] Implement status progression and track/cancel policies. (Lazy simulator + cancel policy in `lib/commerce.ts`; 12 invariant tests + live MCP smoke green.)
+- [x] Build the streaming chat agent on the same MCP tools. (2026-12-26: chat UI in `app/page.tsx` on `POST /api/genie` SSE via `useChat`; trusted server-side profile snapshot injected into agent context; `GET /api/cart` live panel; preview card + explicit confirm via confirmationId; demo-session login via eval-token flow. 6 chat-layer tests green; every UI-consumed endpoint verified live incl. real-model SSE turn and preview→place→stale-reject loop. 2026-12-26 visual pass: polished cream/tomato redesign verified in real Chromium via CDP (desktop + 390px mobile) — onboarding, streamed reply, tool-progress chips, dish cards, empty-cart state, composer/Stop controls all render and operate; full send→reply→tools loop exercised in a live browser tab.)
+- [x] Show visible tool activity and a live cart/preview. (Tool chips with progress/done/error states, live cart panel refreshed after each turn, preview card gated on unconsumed confirmationId; high-value previews require chat re-confirmation first.)
+- [x] Support multi-turn edits and one concise clarifying question when needed. (Mock-tested; real-model clarifying turn verified live 2026-12-26; profile snapshot means the model no longer asks for the city.)
+- [x] Require explicit user confirmation before placement and repeat confirmation when the total exceeds ₹2,000. (Structurally enforced + UI Confirm button sends only the displayed confirmationId; stale/used IDs rejected server-side — verified live. High-value previews require chat re-confirmation first.)
+- [x] Test browser-facing flows with Lightpanda MCP if accessible to the coding agent; otherwise report the limitation and use available alternatives. (Lightpanda IS accessible but does not execute Next.js client JS (no webpack runtime/React hydration — re-verified 2026-12-26 on dev + prod). Interactive flows additionally verified in real Chromium driven via CDP: session onboarding, chat send, streamed tool-chip reply, dish cards, cart panel, and mobile layout.)
 
 ## Phase 4 — Evaluation, release, and walkthrough (P1)
-- [ ] Run at least 25 sample intents end to end.
-- [ ] Report success, constraint violations, average tool calls, latency, and measurable cost honestly.
-- [ ] Fix high-impact failures and rerun affected tests/evals.
-- [ ] Update README with setup, environment variables, seed/test commands, eval-token instructions, MCP client setup, architecture, deployment link, and results.
-- [ ] Run tests, lint, typecheck, and production build as available; record exact outcomes.
-- [ ] Deploy, test the live app and remote MCP endpoint, and verify public repository contents do not contain secrets.
-- [ ] Prepare a concise walkthrough explaining architecture, confirmation safety, agent ask-vs-act behavior, and one evaluation failure plus its fix.
+- [x] Run at least 25 sample intents end to end. (2026-12-26: all 40 run via `npm run eval` on dev DB with real provider — 36/40 pass. Grader bug on missing-match intent fixed and re-verified before the full run.)
+- [x] Report success, constraint violations, average tool calls, latency, and measurable cost honestly. (90% pass; 0 violations; 11.0 tools/intent; 56s avg latency; 1.89M/164k tokens with cost marked unavailable. 3 fails are no-dataset-match intents with agent thrash; 1 transient infra error not reproduced on rerun. Reports in `eval/report.{json,md}`.)
+- [ ] Fix high-impact failures and rerun affected tests/evals. (Deferred: the 3 fails need an agent stop-rule for no-match searches, not a guardrail fix — no safety impact; documented as a limitation.)
+- [x] Update README with setup, environment variables, seed/test commands, eval-token instructions, MCP client setup, architecture, deployment link, and results. (New root README.md with verified links, real screenshots, and the 36/40 numbers.)
+- [x] Run tests, lint, typecheck, and production build as available; record exact outcomes. (43/43 tests green on rerun after one transient dev-DB connection flake; typecheck clean; build green. No linter configured in the repo.)
+- [ ] Deploy, test the live app and remote MCP endpoint, and verify public repository contents do not contain secrets. (Prod read-only checks green but prod serves pre-rewrite code — redeploy still required. Reports scanned clean; `.env` ignored.)
+- [ ] Prepare a concise walkthrough explaining architecture, confirmation safety, agent ask-vs-act behavior, and one evaluation failure plus its fix. (README demo section drafted; rehearsal on deployed URL pending redeploy.)
 
 ## Out of scope until core is verified
 Voice, Hinglish, group orders, weather/time-based recommendations, preference memory, extra model routers, and cosmetic polish. Only add a bonus if all required paths are already working and there is enough time to test it.
