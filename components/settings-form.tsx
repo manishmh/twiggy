@@ -148,6 +148,23 @@ export default function SettingsForm() {
         <p className="mt-6 text-sm text-muted">Loading…</p>
       ) : (
         <div className="mt-6 grid items-start gap-5 lg:grid-cols-2">
+          <section aria-label="Session" className="rounded-card border border-line bg-card p-5 shadow-card lg:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-code text-[13px] font-bold uppercase tracking-[0.06em] text-muted">Session</h2>
+                <p className="mt-1 text-sm text-muted">
+                  Signed in as <span className="font-semibold text-ink">{email ?? "your account"}</span>. Signing out ends this session on this device.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={signOut}
+                className="cursor-pointer rounded-xl bg-clay px-6 py-2.5 text-sm font-bold text-white transition-colors hover:brightness-95"
+              >
+                Sign out
+              </button>
+            </div>
+          </section>
           <section aria-label="Account" className="rounded-card border border-line bg-card p-5 shadow-card">
             <h2 className="font-code text-[13px] font-bold uppercase tracking-[0.06em] text-muted">Account</h2>
             <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-line bg-paper p-3.5">
@@ -182,13 +199,6 @@ export default function SettingsForm() {
                 )}
               </div>
             )}
-            <button
-              type="button"
-              onClick={signOut}
-              className="mt-3 cursor-pointer rounded-full border-[1.5px] border-line bg-paper px-5 py-2 text-sm font-semibold transition-colors hover:border-clay hover:text-clay"
-            >
-              Sign out
-            </button>
           </section>
 
           <section aria-label="Taste profile" className="rounded-card border border-line bg-card p-5 shadow-card">

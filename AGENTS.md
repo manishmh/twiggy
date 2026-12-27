@@ -4,7 +4,7 @@
 Build a working, secure, demonstrable India AI Open submission: a Twiggy commerce API, an authenticated remote MCP server, and the Genie chat agent that uses the same MCP tools. Prioritize correctness of the required contract and a deployed, tested result over optional features or elaborate infrastructure.
 
 ## How to work
-1. Read `MUSE_START_HERE.md`, `docs/PROJECT_SPEC.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and `docs/IMPLEMENTATION_PLAN.md` before making major changes. Read the dataset `README.md` and inspect the actual JSON files before designing imports or schemas.
+1. Read `MUSE_START_HERE.md`, `docs/PROJECT_SPEC.md`, `ARCHITECTURE.md`, `docs/DECISIONS.md`, and `docs/IMPLEMENTATION_PLAN.md` before making major changes. Read the dataset `README.md` and inspect the actual JSON files before designing imports or schemas.
 2. Inspect the existing repository, package scripts, git status, environment setup, and current implementation before editing. Preserve useful work and do not overwrite user changes.
 3. Treat the project spec and external evaluation contract as requirements. Treat architecture notes as current decisions with rationale—not unquestionable laws. If a decision appears technically wrong, incompatible, unsafe, or too costly for the deadline, investigate and choose a better approach; document the reason briefly.
 4. Think independently. Do not blindly implement suggestions from chat or documents. Resolve ambiguity using the brief, repository evidence, official documentation, tests, and the simplest sound design. Ask the user only when a decision is genuinely blocking or irreversible.

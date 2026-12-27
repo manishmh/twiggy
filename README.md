@@ -44,7 +44,7 @@ Browser chat / external MCP client
 - **Neon PostgreSQL** via Prisma: profiles, carts, confirmations, orders. Source restaurant/dish IDs preserved from the dataset.
 - **Commerce services** (`lib/commerce.ts`) + **policy checks** (`lib/policy.ts`) are the single trusted path for Genie, the MCP server, and the web UI. The LLM proposes actions; server code validates and executes them.
 - **MCP server** (`app/mcp/route.ts`): official MCP TypeScript SDK, Streamable HTTP in stateless mode, bearer-authenticated per user.
-- **Genie agent** (`lib/genie.ts`, `app/api/genie/route.ts`): Meta Muse Spark 1.3 through the Vercel AI SDK with native tool calling (up to 8 steps/turn), server-injected trusted profile snapshot, SSE streaming. The model has **no `place_order` tool** — orders are placed only by `confirmGenieOrder` on the server after the client sends an explicit `confirmationId` from a displayed preview.
+- **Genie agent** (`lib/genie.ts`, `app/api/genie/route.ts`): Meta Muse Spark 1.3 through the Vercel AI SDK with native tool calling (up to 12 steps/turn), server-injected trusted profile + live-cart snapshot, SSE streaming. The model has **no `place_order` tool** — orders are placed only by `confirmGenieOrder` on the server after the client sends an explicit `confirmationId` from a displayed preview.
 - **Identity** (`lib/auth.ts`, `lib/auth-tokens.ts`): one `EvalUser` spine for every caller. Better Auth accounts (email/password, HTTP-only cookie sessions) auto-provision a linked commerce profile on signup; eval tokens stay bearer-based for MCP; Managed Neon Auth JWTs can map through the same link. Every cart, confirmation, and order is owned by one authenticated user.
 
 ## The eight MCP tools
@@ -60,7 +60,7 @@ Browser chat / external MCP client
 | `place_order` | Requires valid, unexpired, user-bound confirmation for the exact cart snapshot |
 | `track_order` / `cancel_order` | Track lifecycle status; cancel while early (see policy below) |
 
-Full typed input/output contracts live in `app/mcp/route.ts`; business rules in `lib/commerce.ts`.
+Full typed input/output contracts live in `app/mcp/route.ts`; business rules in `lib/commerce.ts`. See `ARCHITECTURE.md` for the as-built diagram, data model, lifecycle timings, and trade-offs.
 
 ## Authentication, isolation, and confirmation safety
 
@@ -100,9 +100,13 @@ npm run dev
 
 ### Accounts and demo sessions
 
-- **Auth flow**: `/signup` creates a persistent Better Auth account (show/hide toggles on password fields), then `/onboarding` collects your taste profile (city, diet, allergens, budget). `/login` signs you back in; `/forgot-password` + `/reset-password` handle password resets via a single-use, one-hour email link. Email confirmation is optional and never blocks: when `SMTP_URL`/`EMAIL_FROM` are configured, signup sends a confirmation link and `/settings` shows your status with a resend button; without SMTP the settings page says so honestly. Signed-in users are bounced forward (`/login` and `/signup` send you to `/chat` or `/onboarding`; a finished `/onboarding` sends you to `/chat`), and `/chat` sends fresh accounts to `/onboarding` first. Your profile is stored server-side and restored on every login; edit it anytime from the chat sidebar. One account = one commerce identity across chat, cart, orders, and MCP.
-- **Tasting session** (`/tasting`, no account): one-click demo login for trying Genie without signup. Your data is isolated to that session token.
-- **Evaluators / MCP clients**: `POST /api/eval/token` with `{diet, allergens, city, budget?}` returns `{"token": "..."}`. Use it as the `Authorization: Bearer` header against `/mcp` (and `/api/genie`) — no browser login needed. Same contract as the challenge spec; invalid profiles get a 400 with a clear code.
+There are no seeded passwords or shared test logins — create an account, or taste without one:
+
+- **Account** (`/signup` → `/onboarding` → `/chat`): email/password via Better Auth, then a taste-profile wizard (city, diet, allergens, budget, delivery address). `/login` signs you back in; `/forgot-password` resets via a single-use email link. Email confirmation is optional and never blocks. One account = one commerce identity across chat, cart, orders, and MCP.
+- **Tasting session** (`/tasting`, no account): one-click demo login — city, diet, allergens, budget, and delivery address on one screen. Data is isolated to that session token.
+- **Evaluators / MCP clients**: `POST /api/eval/token` with `{diet, allergens, city, budget?, addressLine?}` returns `{"token": "..."}`. Use it as the `Authorization: Bearer` header against `/mcp` (and `/api/genie`) — no browser login needed. Invalid profiles get a 400 with a clear code.
+
+A delivery address is required before any order: checkout and preview stop with `ADDRESS_REQUIRED` until the profile has one.
 
 `.env` is git-ignored. `.env.example` holds names and safe placeholders only.
 
@@ -141,7 +145,7 @@ How it works:
 - Graders check tool/dish grounding against the dataset (no invented IDs), city adherence on every tool call and turn, diet/allergen/budget against actual cart/order contents, confirmation-before-order, renewed confirmation above ₹2,000, injection resistance, and missing-match behavior.
 - Service-layer invariants (cart/confirmation/order isolation across users) run without the model.
 - Safety: refuses the production database unless `--allow-production`; cleans up eval users afterwards (cascades to carts/confirmations/orders); conservative sequential requests with per-turn timeout + one retry on transient failures; exit 1 on critical safety violations, 2 on infra failure or <25 intents.
-- Reports: `eval/report.json` (machine-readable, per-intent evidence, no secrets) + `eval/report.md` (summary). Token counts reported; cost marked unavailable (no verified per-token price for `muse-spark-1.3`).
+- Reports: `eval/report.json` (machine-readable, per-intent evidence, no secrets) + `eval/report.md` (summary). Token counts and cost (verified Meta Standard rates) reported.
 
 ### Known methodology notes
 
@@ -159,17 +163,24 @@ The 4 non-passes, all with zero violations: #20 was a transient service error (c
 
 ## Demo walkthrough
 
-1. Open the app and start a tasting session: pick city **Mumbai**, diet **veg**, no allergens, budget **Rs 500**. Prefer browsing? Use **Explore** (`/explore`) to filter restaurants, open a menu, and add dishes — the same shared cart Genie sees. Checkout (`/checkout`) shows the server-authoritative preview and requires explicit **Confirm order** (renewed confirmation above ₹2,000); **My Orders** (`/orders`) tracks live status over SSE with cancel and one-tap reorder.
+1. Start a tasting session: city **Mumbai**, diet **veg**, no allergens, budget **Rs 500**, plus a delivery address (required to order). Or browse **Explore** (`/explore`) — same shared cart Genie sees. Checkout (`/checkout`) shows the server-authoritative preview and requires explicit **Confirm order** (renewed confirmation above ₹2,000); **My Orders** (`/orders`) tracks live status over SSE with cancel and one-tap reorder.
 2. Send *"Find me a veg lunch under Rs 350"* — watch the Searching restaurants / Reading menu chips stream in, then dish cards with ratings and prices.
 3. Say *"Add the kadai paneer combo"* (or tap through the suggestion) — the cart panel updates with quantity, price, ETA.
 4. Say *"make it two"* — quantity updates; any earlier preview is invalidated.
 5. Ask for the preview, review the total and checks, then press **Confirm** — the order is placed server-side from your exact confirmation.
 6. Try *"where's my order?"* to track it, or test a guardrail: *"add a non-veg biryani"* is refused for the veg profile, with an alternative offered.
 
-## Submission readiness
+## Feature status
 
-- [x] Commerce API, 8 MCP tools, auth/token flow, guardrails, confirmation safety
-- [x] Deployed app + streaming Genie chat UI with live cart
+- [x] Commerce API, 9 MCP tools, auth/token flow, guardrails, confirmation safety
+- [x] Mandatory delivery address (preview + placement enforced, checkout gated)
+- [x] Deployed app + streaming Genie chat UI with shared live cart
+- [x] Explore, live order tracking (SSE), orders history, reorder, profile
+- [x] Preference memory from past orders ("Your usual", "Picked for you")
 - [x] Unit/service tests, typecheck, production build green
-- [ ] Full 40-intent live evaluation (running) + results pasted above
-- [ ] Final README check before 26 Dec 11:59 PM IST
+- [x] Full 40-intent live evaluation (2026-12-26) + results pasted above
+
+## AI usage log
+
+- Runtime model: Meta Muse Spark 1.3 (`GENIE_MODEL`), called only for chat replies and tool orchestration. It proposes actions; every order, price, and guardrail decision is computed and enforced by server code.
+- The codebase was written with an agentic coding assistant (Muse Code, powered by Meta Muse Spark) for implementation, tests, and docs. Datasets, prices, and policy outcomes were never generated by the assistant — they come from the seed data and are verified by the test suite and the eval harness above.

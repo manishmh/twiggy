@@ -20,6 +20,7 @@ export default function TastingForm() {
   const [diet, setDiet] = useState("veg");
   const [allergens, setAllergens] = useState<string[]>([]);
   const [budget, setBudget] = useState("");
+  const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -37,6 +38,9 @@ export default function TastingForm() {
         if (!Number.isFinite(n) || n <= 0) throw new Error("Budget must be a positive number.");
         body.budget = n;
       }
+      // Delivery needs a street address: without one, preview and checkout
+      // will stop you at ADDRESS_REQUIRED until it is added.
+      if (address.trim() !== "") body.addressLine = address.trim();
       const res = await fetch("/api/eval/token", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -111,6 +115,17 @@ export default function TastingForm() {
               onChange={(e) => setBudget(e.target.value)}
               inputMode="numeric"
               placeholder="e.g. 500 per order"
+            />
+          </div>
+          <label className="field-label" htmlFor="taste-address">Delivery address (needed to order)</label>
+          <div className="input-wrap">
+            <input
+              id="taste-address"
+              className="text-input"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              autoComplete="street-address"
+              placeholder="Flat, street, landmark"
             />
           </div>
           {error && <p role="alert" className="form-error">{error}</p>}

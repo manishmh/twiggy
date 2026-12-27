@@ -5,7 +5,7 @@ You are the primary coding agent for Twiggy Genie. Work autonomously, inspect th
 ## Read first
 1. `AGENTS.md`
 2. `docs/PROJECT_SPEC.md`
-3. `docs/ARCHITECTURE.md`
+3. `ARCHITECTURE.md`
 4. `docs/DECISIONS.md`
 5. `docs/IMPLEMENTATION_PLAN.md`
 6. Dataset `README.md` and relevant source files
