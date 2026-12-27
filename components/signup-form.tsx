@@ -11,6 +11,7 @@ export default function SignupForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -23,10 +24,21 @@ export default function SignupForm() {
         email,
         password,
         name: name.trim() || email.trim().toLowerCase(),
+        callbackURL: "/verify-email",
       });
       if (r.error) throw new Error(r.error.message ?? "Sign up failed.");
-      // Taste profile comes next, on its own page.
-      router.push("/onboarding");
+      // Email verification skips auto-sign-in, so there is no session yet:
+      // those accounts land on the inbox notice. Everyone else goes to the
+      // taste profile, on its own page.
+      let dest = "/onboarding";
+      try {
+        const me = await fetch("/api/auth/get-session");
+        const s = await me.json().catch(() => null);
+        if (!s) dest = "/verify-email";
+      } catch {
+        dest = "/verify-email";
+      }
+      router.push(dest);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign up failed.");
@@ -79,7 +91,7 @@ export default function SignupForm() {
             <input
               id="signup-password"
               className="text-input"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -87,6 +99,15 @@ export default function SignupForm() {
               required
               minLength={8}
             />
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((v) => !v)}
+              className="pw-toggle"
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
           </div>
           {error && <p role="alert" className="form-error">{error}</p>}
           <button type="submit" disabled={busy} className="cta">{busy ? "Creating…" : "Continue →"}</button>

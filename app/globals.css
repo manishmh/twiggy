@@ -210,6 +210,23 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 .text-input:focus { border-color: var(--accent); outline: none; }
 
 .input-wrap { position: relative; }
+.pw-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 10px;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.pw-toggle:hover { color: var(--accent-deep); }
+/* Make room for the Show/Hide button inside password fields. */
+.input-wrap .text-input:has(+ .pw-toggle) { padding-right: 66px; }
 .input-wrap .currency {
   position: absolute;
   left: 13px;

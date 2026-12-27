@@ -12,6 +12,7 @@ function LoginForm() {
   const from = params.get("from") || "/chat";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -71,15 +72,31 @@ function LoginForm() {
             <input
               id="login-password"
               className="text-input"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Your password"
               required
             />
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((v) => !v)}
+              className="pw-toggle"
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
           </div>
-          {error && <p role="alert" className="form-error">{error}</p>}
+          {error && (
+            <p role="alert" className="form-error">
+              {error}{" "}
+              {/verif/i.test(error) && (
+                <Link href="/verify-email" className="linklike">Confirm your email →</Link>
+              )}
+            </p>
+          )}
           <button type="submit" disabled={busy} className="cta">{busy ? "Signing in…" : "Sign in"}</button>
         </form>
         <p className="onboard-sub" style={{ marginTop: 18, marginBottom: 0 }}>

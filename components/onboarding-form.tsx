@@ -205,7 +205,7 @@ export default function OnboardingForm({
                   type="button"
                   aria-pressed={city === c}
                   onClick={() => pickCity(c)}
-                  className={`rounded-lg border-[1.5px] px-2 py-2.5 text-[14.5px] font-semibold transition-colors ${
+                  className={`cursor-pointer rounded-lg border-[1.5px] px-2 py-2.5 text-[14.5px] font-semibold transition-colors ${
                     city === c
                       ? "border-accent bg-accent-soft text-accent-deep"
                       : "border-line bg-paper text-ink hover:border-accent"
@@ -226,7 +226,7 @@ export default function OnboardingForm({
                   aria-pressed={diet === d.id}
                   onClick={() => pickDiet(d.id)}
                   title={d.hint}
-                  className={`grid gap-1 rounded-xl border-[1.5px] p-4 text-left transition-colors ${
+                  className={`grid cursor-pointer gap-1 rounded-xl border-[1.5px] p-4 text-left transition-colors ${
                     diet === d.id
                       ? "border-accent bg-accent-soft"
                       : "border-line bg-paper hover:border-accent"
@@ -250,7 +250,7 @@ export default function OnboardingForm({
                     type="button"
                     aria-pressed={allergens.includes(a)}
                     onClick={() => toggle(a)}
-                    className={`rounded-full border-[1.5px] px-3.5 py-[7px] text-[13.5px] font-semibold transition-colors ${
+                    className={`cursor-pointer rounded-full border-[1.5px] px-3.5 py-[7px] text-[13.5px] font-semibold transition-colors ${
                       allergens.includes(a)
                         ? "border-ink bg-ink text-white"
                         : "border-line bg-paper text-ink hover:border-accent"
@@ -269,7 +269,7 @@ export default function OnboardingForm({
                       type="button"
                       aria-label={`Remove ${c}`}
                       onClick={() => setCustoms((p) => p.filter((x) => x !== c))}
-                      className="flex h-5 w-5 items-center justify-center rounded-full text-[13px] leading-none hover:bg-white/20"
+                      className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-[13px] leading-none hover:bg-white/20"
                     >
                       ×
                     </button>
@@ -292,7 +292,7 @@ export default function OnboardingForm({
                   type="button"
                   onClick={addCustom}
                   disabled={customInput.trim() === ""}
-                  className="flex-none rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex-none cursor-pointer rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Add
                 </button>
@@ -352,7 +352,7 @@ export default function OnboardingForm({
                   <button
                     type="button"
                     onClick={() => go((back as number) - step)}
-                    className="bg-transparent p-0 font-semibold text-accent-deep underline underline-offset-2 hover:text-accent"
+                    className="cursor-pointer bg-transparent p-0 font-semibold text-accent-deep underline underline-offset-2 hover:text-accent"
                   >
                     Edit
                   </button>
@@ -378,7 +378,7 @@ export default function OnboardingForm({
             type="button"
             onClick={() => go(-1)}
             disabled={step === 0}
-            className="bg-transparent p-0 text-sm font-semibold text-muted underline underline-offset-2 hover:text-ink disabled:opacity-0"
+            className="cursor-pointer bg-transparent p-0 text-sm font-semibold text-muted underline underline-offset-2 hover:text-ink disabled:opacity-0"
             style={{ visibility: step === 0 ? "hidden" : "visible" }}
           >
             ← Back
@@ -388,7 +388,7 @@ export default function OnboardingForm({
               type="button"
               onClick={() => go(1)}
               disabled={(step === 0 && city === "") || (step === 1 && diet === "")}
-              className="rounded-full bg-ink px-7 py-3.5 text-[14.5px] font-bold text-white transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+              className="cursor-pointer rounded-full bg-ink px-7 py-3.5 text-[14.5px] font-bold text-white transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
             >
               Continue →
             </button>
@@ -397,7 +397,7 @@ export default function OnboardingForm({
               type="button"
               onClick={finish}
               disabled={busy || city === "" || diet === ""}
-              className="rounded-full bg-accent px-7 py-3.5 text-[14.5px] font-bold text-white transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-60"
+              className="cursor-pointer rounded-full bg-accent px-7 py-3.5 text-[14.5px] font-bold text-white transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-60"
             >
               {busy ? "Saving…" : "Save & meet Genie →"}
             </button>
@@ -410,7 +410,7 @@ export default function OnboardingForm({
               <button
                 type="button"
                 onClick={signOut}
-                className="bg-transparent p-0 font-semibold text-accent-deep underline underline-offset-2 hover:text-accent"
+                className="cursor-pointer bg-transparent p-0 font-semibold text-accent-deep underline underline-offset-2 hover:text-accent"
               >
                 Sign out
               </button>
