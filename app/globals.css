@@ -20,7 +20,22 @@
   --radius: 14px;
   --radius-sm: 9px;
   --shadow: 0 1px 2px rgba(38, 33, 26, 0.05), 0 8px 28px -12px rgba(38, 33, 26, 0.18);
-  --font: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font: var(--font-sans), "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* Display serif for headlines and brand marks; mono for labels and figures.
+   (--font-display / --font-mono are set on <html> by next/font.) */
+.tg-h1, .tg-h2, .onboard-card h1, .brand-name, .welcome h3, .chat-head h2,
+.tg-marquee-item, .tg-rotate-word, .tg-footer-tagline, .tg-card h3, .tg-step h3,
+.preview-card h4 {
+  font-family: var(--font-display), Georgia, serif;
+  font-optical-sizing: auto;
+}
+
+.tg-pill, .tg-kicker, .tg-footer-title, .tg-card-label, .tg-card-n, .tg-step-n,
+.tg-preview-rest, .tg-preview-tag, .fprice, .tool-chip, .chat-head .ctx,
+.field-label, .tg-stats dt {
+  font-family: var(--font-mono), ui-monospace, monospace;
 }
 
 * { box-sizing: border-box; }
@@ -528,6 +543,138 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 
 .mobile-cart-toggle { display: none; }
 
+/* ---------- Onboarding wizard ---------- */
+
+.ob-steps {
+  list-style: none;
+  display: flex;
+  gap: 4px;
+  margin: 22px 0 10px;
+  padding: 0;
+}
+.ob-steps li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--faint);
+}
+.ob-dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-size: 11.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ob-steps li.done { color: var(--green); }
+.ob-steps li.done .ob-dot { border-color: var(--green); background: var(--green-soft); color: var(--green); }
+.ob-steps li.now { color: var(--ink); }
+.ob-steps li.now .ob-dot { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); }
+.ob-step-name {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ob-bar { height: 5px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.ob-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.35s ease;
+}
+.ob-count {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+.ob-slide { animation: ob-in 0.32s ease both; }
+@keyframes ob-in {
+  from { opacity: 0; transform: translateX(26px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.ob-diet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ob-diet-card {
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 16px 14px;
+  text-align: left;
+  cursor: pointer;
+  display: grid;
+  gap: 4px;
+  transition: border-color 0.12s, background 0.12s;
+}
+.ob-diet-card:hover { border-color: var(--accent); }
+.ob-diet-card[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.ob-diet-label { font-size: 16px; font-weight: 800; color: var(--ink); }
+.ob-diet-card[aria-pressed="true"] .ob-diet-label { color: var(--accent-deep); }
+.ob-diet-hint { font-size: 13px; color: var(--muted); line-height: 1.45; }
+.ob-review { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.ob-review li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: #fff;
+  font-size: 14px;
+}
+.ob-review-label {
+  flex: none;
+  width: 64px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ob-review-value { flex: 1; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.ob-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 26px;
+}
+.ob-continue {
+  border: none;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14.5px;
+  padding: 13px 28px;
+  cursor: pointer;
+  transition: background 0.12s, opacity 0.12s;
+}
+.ob-continue:hover:not(:disabled) { background: var(--accent); }
+.ob-continue:disabled { opacity: 0.35; cursor: not-allowed; }
+.ob-continue.ob-save { background: var(--accent); }
+.ob-continue.ob-save:hover:not(:disabled) { background: var(--accent-deep); }
+.ob-success { text-align: center; }
+.ob-success .tg-mark { width: 56px; height: 56px; color: var(--accent); margin: 6px auto 0; }
+.ob-success h1 { text-align: center; }
+.ob-success .cta { display: block; }
+.form-error .linklike { margin-left: 6px; }
+
 /* ---------- Landing (Twiggy home) ---------- */
 
 .tg-landing { background: var(--bg); }
@@ -935,6 +1082,8 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
   .tg-marquee { animation: none; }
   .tg-rotate-word { animation: none; }
   .tg-hero-mark { animation: none; }
+  .ob-slide { animation: none; }
+  .ob-fill { transition: none; }
 }
 
 @media (max-width: 900px) {
