@@ -59,10 +59,11 @@ export const auth = betterAuth({
       create: {
         after: async (user) => {
           // Provision the commerce identity exactly once per account.
+          // onboarded stays false until the first /onboarding (or profile) save.
           await prisma.evalUser.upsert({
             where: { managedSub: user.id },
             update: {},
-            create: { managedSub: user.id, diet: "veg", allergens: [], city: "Bengaluru" },
+            create: { managedSub: user.id, onboarded: false, diet: "veg", allergens: [], city: "Bengaluru" },
           });
         },
       },

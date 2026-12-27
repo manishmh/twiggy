@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 
 export const runtime = "nodejs";
 
-const PUBLIC = { id: true, diet: true, allergens: true, city: true, addressLine: true, lat: true, lng: true, budget: true } as const;
+const PUBLIC = { id: true, onboarded: true, diet: true, allergens: true, city: true, addressLine: true, lat: true, lng: true, budget: true } as const;
 
 export async function GET(req: Request) {
   const identity = await resolveAppUser(req);
@@ -46,6 +46,8 @@ export async function PATCH(req: Request) {
   const updated = await prisma.evalUser.update({
     where: { id: identity.userId },
     data: {
+      // Any completed profile save finishes onboarding exactly once.
+      onboarded: true,
       diet: next.diet.trim().toLowerCase(),
       allergens: ((next.allergens ?? []) as unknown[]).map((a) => String(a).trim().toLowerCase()),
       city: next.city,

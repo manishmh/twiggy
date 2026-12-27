@@ -52,6 +52,34 @@ describe("better-auth signup", () => {
   });
 });
 
+describe("onboarding completion", () => {
+  it("starts false on signup and flips to true on the first profile save", async () => {
+    const e = email();
+    expect((await signup(e)).status).toBe(200);
+    const cookie = sessionCookie(await authPOST(baReq("/api/auth/sign-in/email", { email: e, password: "correct-horse-9" })));
+    const before = (await (await profileGET(new Request("http://localhost/api/profile", { headers: { cookie } }))).json()) as {
+      profile: { onboarded: boolean };
+    };
+    expect(before.profile.onboarded).toBe(false);
+    const patched = await profilePATCH(
+      new Request("http://localhost/api/profile", {
+        method: "PATCH",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ city: "Pune", diet: "veg", allergens: [] }),
+      }),
+    );
+    expect(patched.status).toBe(200);
+    const after = (await (await profileGET(new Request("http://localhost/api/profile", { headers: { cookie } }))).json()) as {
+      profile: { onboarded: boolean; city: string };
+    };
+    expect(after.profile.onboarded).toBe(true);
+    expect(after.profile.city).toBe("Pune");
+    const baUser = await prisma.user.findUniqueOrThrow({ where: { email: e } });
+    await prisma.user.delete({ where: { email: e } });
+    await prisma.evalUser.deleteMany({ where: { managedSub: baUser.id } });
+  });
+});
+
 describe("better-auth login, session, logout", () => {
   it("signs in with cookies, maps to the commerce identity, and logs out", async () => {
     const e = email();

@@ -1,6 +1,6 @@
-// Browser session helper: server-verified account state plus a per-account
-// onboarding-completion flag. The flag is client-side on purpose: no schema
-// change needed, and the worst case (a second device) is a prefilled form.
+// Browser session helper: server-verified account state for session-aware UI
+// (nav, footer). Route protection lives in server gates (lib/server-session),
+// never in local storage.
 "use client";
 
 import { useEffect, useState } from "react";
@@ -12,8 +12,6 @@ export interface SessionProfile {
 }
 
 type Status = "loading" | "signed-in" | "signed-out";
-
-const FLAG_KEY = "twiggy_onboarded_uid";
 
 export function useSessionUser(): { status: Status; profile: SessionProfile | null } {
   const [status, setStatus] = useState<Status>("loading");
@@ -44,27 +42,7 @@ export function useSessionUser(): { status: Status; profile: SessionProfile | nu
   return { status, profile };
 }
 
-function readFlag(): string | null {
-  try {
-    return localStorage.getItem(FLAG_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function hasCompletedOnboarding(userId: string): boolean {
-  return readFlag() === userId;
-}
-
-export function markOnboardingComplete(userId: string): void {
-  try {
-    localStorage.setItem(FLAG_KEY, userId);
-  } catch {
-    /* private mode: the next visit simply shows the prefilled form again */
-  }
-}
-
-/** Tasting (eval-token) session only. The onboarding flag belongs to the account. */
+/** Tasting (eval-token) session only. */
 export function clearTastingSession(): void {
   try {
     localStorage.removeItem("twiggy_session");

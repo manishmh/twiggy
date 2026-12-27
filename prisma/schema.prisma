@@ -17,6 +17,7 @@ generator client {
 model EvalUser {
   id            String         @id @default(uuid()) @db.Uuid
   managedSub    String?        @unique
+  onboarded     Boolean        @default(false)
   diet          String
   allergens     String[]       @default([])
   city          String

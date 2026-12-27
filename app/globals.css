@@ -163,7 +163,9 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
   color: var(--faint);
   font-weight: 700;
 }
-.input-wrap .text-input { padding-left: 44px; }
+/* Only currency fields reserve room for the Rs marker; plain inputs keep
+   the default padding so their text doesn't start indented. */
+.input-wrap.with-currency .text-input { padding-left: 44px; }
 
 .cta {
   width: 100%;
