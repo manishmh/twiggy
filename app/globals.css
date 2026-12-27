@@ -1037,7 +1037,8 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
   .rail-profile { display: none; }
   .rail-spacer { display: none; }
   .rail .brand { margin: 0; }
-  .rail nav { display: flex; gap: 8px; margin-left: auto; }
+  .rail nav { display: flex; flex-direction: column; gap: 8px; }
+.rail nav a.rail-btn { display: block; text-decoration: none; }
   .main { flex-direction: column; padding: 14px; }
   .thread { max-height: 55vh; }
   .cart-panel { flex: 1 1 auto; width: 100%; position: static; max-height: none; }

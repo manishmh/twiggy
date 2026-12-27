@@ -132,7 +132,7 @@ export function SiteFooter() {
           <ul>
             <li><Link href="/chat">Your Genie</Link></li>
             {signedIn ? (
-              <li><Link href="/onboarding">Taste profile</Link></li>
+              <li><Link href="/settings">Settings</Link></li>
             ) : (
               <>
                 <li><Link href="/signup">Create account</Link></li>

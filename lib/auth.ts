@@ -65,9 +65,9 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
-    // Blocks sign-in for unverified addresses, but only when delivery is
-    // configured — otherwise nobody could ever sign in.
-    requireEmailVerification: emailSendingConfigured,
+    // Never block on verification: everyone gets full access. Confirmation
+    // is a background task handled from the settings page.
+    requireEmailVerification: false,
     resetPasswordTokenExpiresIn: 3600, // single-use link, one hour
     sendResetPassword: ({ user, url }) => sendResetPasswordEmail({ user, url }),
   },

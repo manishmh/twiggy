@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
 import { BrandMark } from "@/components/site-chrome";
 
@@ -504,6 +505,7 @@ function ChatView({ session, onSignOut }: { session: Session; onSignOut: () => v
         {session.kind === "account" && <RailProfileEditor session={session} />}
         <div className="rail-spacer" />
         <nav aria-label="Session actions">
+          <Link className="rail-btn" href="/settings">Settings</Link>
           <button className="rail-btn danger" onClick={onSignOut}>Sign out</button>
         </nav>
       </aside>

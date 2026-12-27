@@ -8,7 +8,6 @@ import { getServerAccount } from "@/lib/server-session";
 export default async function OnboardingPage() {
   const account = await getServerAccount();
   if (!account) redirect("/login?from=/onboarding");
-  if (!account.emailVerified) redirect("/verify-email");
   if (account.onboarded) redirect("/chat");
   const profile = await prisma.evalUser.findUniqueOrThrow({
     where: { id: account.userId },

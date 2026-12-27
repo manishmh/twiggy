@@ -89,14 +89,7 @@ function LoginForm() {
               {showPassword ? "Hide" : "Show"}
             </button>
           </div>
-          {error && (
-            <p role="alert" className="form-error">
-              {error}{" "}
-              {/verif/i.test(error) && (
-                <Link href="/verify-email" className="linklike">Confirm your email →</Link>
-              )}
-            </p>
-          )}
+          {error && <p role="alert" className="form-error">{error}</p>}
           <button type="submit" disabled={busy} className="cta">{busy ? "Signing in…" : "Sign in"}</button>
         </form>
         <p className="onboard-sub" style={{ marginTop: 18, marginBottom: 0 }}>

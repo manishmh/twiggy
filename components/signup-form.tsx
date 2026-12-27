@@ -27,18 +27,9 @@ export default function SignupForm() {
         callbackURL: "/verify-email",
       });
       if (r.error) throw new Error(r.error.message ?? "Sign up failed.");
-      // Email verification skips auto-sign-in, so there is no session yet:
-      // those accounts land on the inbox notice. Everyone else goes to the
-      // taste profile, on its own page.
-      let dest = "/onboarding";
-      try {
-        const me = await fetch("/api/auth/get-session");
-        const s = await me.json().catch(() => null);
-        if (!s) dest = "/verify-email";
-      } catch {
-        dest = "/verify-email";
-      }
-      router.push(dest);
+      // Everyone lands in the app immediately; email confirmation (when
+      // delivery is configured) happens later from the settings page.
+      router.push("/onboarding");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign up failed.");
