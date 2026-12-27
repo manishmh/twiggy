@@ -1,6 +1,7 @@
 "use client";
 
 import { authClient } from "@/lib/auth-client";
+import { hasCompletedOnboarding } from "@/lib/use-session";
 import { BrandMark } from "@/components/site-chrome";
 
 import { useRouter } from "next/navigation";
@@ -146,6 +147,11 @@ export default function ChatPage() {
         const me = await fetch("/api/profile");
         if (me.ok) {
           const data = await me.json();
+          // Fresh accounts finish their taste profile before chatting.
+          if (data?.profile?.id && !hasCompletedOnboarding(data.profile.id)) {
+            router.replace("/onboarding");
+            return;
+          }
           let email: string | undefined;
           try {
             const raw = localStorage.getItem("twiggy_session");
@@ -180,7 +186,7 @@ export default function ChatPage() {
       }
       setDenied(true);
     })();
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (denied) router.replace("/login?from=/chat");

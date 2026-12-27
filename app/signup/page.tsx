@@ -2,17 +2,35 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { hasCompletedOnboarding, useSessionUser } from "@/lib/use-session";
 import { BrandMark } from "@/components/site-chrome";
 
 export default function SignupPage() {
   const router = useRouter();
+  const { status, profile } = useSessionUser();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // Signed-in users don't belong here: finished profiles go to the app,
+  // fresh accounts finish onboarding first.
+  useEffect(() => {
+    if (status === "signed-in" && profile) {
+      router.replace(hasCompletedOnboarding(profile.id) ? "/chat" : "/onboarding");
+    }
+  }, [status, profile, router]);
+
+  if (status !== "signed-out") {
+    return (
+      <main className="onboard-wrap">
+        <p className="onboard-sub">Finding your seat…</p>
+      </main>
+    );
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

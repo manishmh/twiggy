@@ -95,11 +95,12 @@ npm run dev
 | `META_API_KEY` | Meta API key (**server-side only**, never ships to the browser) |
 | `META_BASE_URL` | Meta API base URL (`https://api.meta.ai/v1`) |
 | `GENIE_MODEL` | Model ID (default `muse-spark-1.3`) |
+| `SMTP_URL` / `EMAIL_FROM` | SMTP sender for password-reset emails (e.g. `smtp://user:pass@smtp.example.com:587`); without them, dev logs the reset link to the server console and production refuses to send |
 
 ### Accounts and demo sessions
 
-- **Account tab** (signup/login): creates a persistent Better Auth account. Your profile (city, diet, allergens, budget) is stored server-side and restored on every login; edit it anytime from the sidebar. One account = one commerce identity across chat, cart, orders, and MCP.
-- **Tasting session** (no account): one-click demo login for trying Genie without signup. Your data is isolated to that session token.
+- **Auth flow**: `/signup` creates a persistent Better Auth account, then `/onboarding` collects your taste profile (city, diet, allergens, budget). `/login` signs you back in; `/forgot-password` + `/reset-password` handle password resets via a single-use, one-hour email link. Signed-in users are bounced forward (`/login` and `/signup` send you to `/chat` or `/onboarding`; a finished `/onboarding` sends you to `/chat`), and `/chat` sends fresh accounts to `/onboarding` first. Your profile is stored server-side and restored on every login; edit it anytime from the chat sidebar. One account = one commerce identity across chat, cart, orders, and MCP.
+- **Tasting session** (`/tasting`, no account): one-click demo login for trying Genie without signup. Your data is isolated to that session token.
 - **Evaluators / MCP clients**: `POST /api/eval/token` with `{diet, allergens, city, budget?}` returns `{"token": "..."}`. Use it as the `Authorization: Bearer` header against `/mcp` (and `/api/genie`) — no browser login needed. Same contract as the challenge spec; invalid profiles get a 400 with a clear code.
 
 `.env` is git-ignored. `.env.example` holds names and safe placeholders only.

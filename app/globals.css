@@ -73,17 +73,11 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
   margin-bottom: 6px;
 }
 
-.brand-mark {
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  background: linear-gradient(135deg, #e8542a, #c23a12);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  box-shadow: 0 4px 12px -2px rgba(217, 72, 31, 0.5);
-}
+.tg-mark { flex: none; }
+.tg-logo .tg-mark { width: 34px; height: 34px; color: var(--ink); }
+.tg-footer .tg-mark { color: #f3ede2; }
+.brand .tg-mark { width: 42px; height: 42px; color: var(--ink); }
+.rail .tg-mark { width: 30px; height: 30px; color: #f3ede2; }
 
 .brand-name {
   font-size: 22px;
@@ -616,12 +610,39 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
   border-bottom: 1px solid var(--line);
 }
 .tg-mobile-menu .tg-btn-dark { text-align: center; margin-top: 8px; }
+.tg-mobile-signout {
+  background: none;
+  border: none;
+  text-align: left;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+  padding: 10px 4px;
+  cursor: pointer;
+}
 
 .tg-hero {
+  position: relative;
   max-width: 1160px;
   margin: 0 auto;
   padding: 88px 20px 64px;
 }
+.tg-hero-mark {
+  position: absolute;
+  right: 3%;
+  top: 56px;
+  width: 150px;
+  height: 150px;
+  color: var(--ink);
+  opacity: 0.08;
+  pointer-events: none;
+  animation: tg-float 7s ease-in-out infinite;
+}
+@keyframes tg-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12px); }
+}
+@media (max-width: 1100px) { .tg-hero-mark { display: none; } }
 .tg-eyebrow {
   display: flex;
   align-items: center;
@@ -716,6 +737,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 .tg-strip { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow: hidden; padding: 16px 0; }
 .tg-marquee { display: flex; gap: 40px; width: max-content; animation: tg-scroll 36s linear infinite; }
 .tg-marquee-item { font-size: 22px; font-style: italic; color: var(--muted); white-space: nowrap; }
+.tg-marquee-item .tg-star { font-style: normal; color: var(--accent); margin-left: 40px; }
 @keyframes tg-scroll { to { transform: translateX(-50%); } }
 
 .tg-section { max-width: 1160px; margin: 0 auto; padding: 88px 20px; }
@@ -910,6 +932,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) {
   .tg-marquee { animation: none; }
   .tg-rotate-word { animation: none; }
+  .tg-hero-mark { animation: none; }
 }
 
 @media (max-width: 900px) {

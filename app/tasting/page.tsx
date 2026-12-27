@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/site-chrome";
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
@@ -16,12 +16,37 @@ const ALLERGENS = ["dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree
 
 export default function TastingPage() {
   const router = useRouter();
+  const [allowed, setAllowed] = useState(false);
   const [city, setCity] = useState("Bengaluru");
   const [diet, setDiet] = useState("veg");
   const [allergens, setAllergens] = useState<string[]>([]);
   const [budget, setBudget] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // Accounts don't need a tasting session — send them to the app.
+  useEffect(() => {
+    (async () => {
+      try {
+        const me = await fetch("/api/profile");
+        if (me.ok) {
+          router.replace("/chat");
+          return;
+        }
+      } catch {
+        /* offline: show the form anyway */
+      }
+      setAllowed(true);
+    })();
+  }, [router]);
+
+  if (!allowed) {
+    return (
+      <main className="onboard-wrap">
+        <p className="onboard-sub">Finding your seat…</p>
+      </main>
+    );
+  }
 
   const toggle = (a: string) =>
     setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));

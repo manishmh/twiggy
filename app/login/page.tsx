@@ -2,18 +2,36 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { hasCompletedOnboarding, useSessionUser } from "@/lib/use-session";
 import { BrandMark } from "@/components/site-chrome";
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const from = params.get("from") || "/chat";
+  const { status, profile } = useSessionUser();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // Signed-in users don't belong here: finished profiles go to the app,
+  // fresh accounts finish onboarding first.
+  useEffect(() => {
+    if (status === "signed-in" && profile) {
+      router.replace(hasCompletedOnboarding(profile.id) ? from : "/onboarding");
+    }
+  }, [status, profile, from, router]);
+
+  if (status !== "signed-out") {
+    return (
+      <main className="onboard-wrap">
+        <p className="onboard-sub">Finding your seat…</p>
+      </main>
+    );
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -71,6 +89,9 @@ function LoginForm() {
           <button type="submit" disabled={busy} className="cta">{busy ? "Signing in…" : "Sign in"}</button>
         </form>
         <p className="onboard-sub" style={{ marginTop: 18, marginBottom: 0 }}>
+          <Link href="/forgot-password" className="linklike">Forgot your password?</Link>
+        </p>
+        <p className="onboard-sub" style={{ marginTop: 10, marginBottom: 0 }}>
           New to Twiggy? <Link href="/signup" className="linklike">Create your account</Link>
         </p>
       </div>

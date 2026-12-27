@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { hasCompletedOnboarding, markOnboardingComplete } from "@/lib/use-session";
 import { BrandMark } from "@/components/site-chrome";
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
@@ -18,6 +19,7 @@ const ALLERGENS = ["dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree
 export default function OnboardingPage() {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
+  const [uid, setUid] = useState<string | null>(null);
   const [city, setCity] = useState("Bengaluru");
   const [diet, setDiet] = useState("veg");
   const [allergens, setAllergens] = useState<string[]>([]);
@@ -36,6 +38,12 @@ export default function OnboardingPage() {
         }
         if (res.ok) {
           const data = await res.json();
+          // A finished profile belongs in the app, not back here.
+          if (data?.profile?.id && hasCompletedOnboarding(data.profile.id)) {
+            router.replace("/chat");
+            return;
+          }
+          if (data?.profile?.id) setUid(data.profile.id);
           if (data?.profile?.city) setCity(data.profile.city);
           if (data?.profile?.diet) setDiet(data.profile.diet);
           if (Array.isArray(data?.profile?.allergens)) setAllergens(data.profile.allergens);
@@ -72,6 +80,7 @@ export default function OnboardingPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error?.message ?? "Could not save your taste profile.");
+      if (uid) markOnboardingComplete(uid);
       router.push("/chat");
       router.refresh();
     } catch (err) {

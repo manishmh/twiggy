@@ -1,16 +1,23 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { authClient } from "@/lib/auth-client";
+import { clearTastingSession, useSessionUser } from "@/lib/use-session";
 
-export function BrandMark() {
+/** Twiggy mark, after the Kensho reference: an open circle with a spice dot. */
+export function BrandMark({ className }: { className?: string }) {
   return (
-    <span className="brand-mark" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-        <path d="M4 16h16a1 1 0 0 0 1-1v-2.2A6.8 6.8 0 0 0 14.2 6V4.5a1.7 1.7 0 1 0-3.4 0V6a6.8 6.8 0 0 0-6.8 6.8V15a1 1 0 0 0 1 1Z" fill="#fff" opacity="0.95" />
-        <rect x="3" y="17" width="18" height="1.8" rx="0.9" fill="#fff" opacity="0.85" />
-      </svg>
-    </span>
+    <svg viewBox="0 0 48 48" className={className ?? "tg-mark"} fill="none" aria-hidden="true">
+      <path
+        d="M24 5.5C13.5 4 5.5 12 5.5 23.5 5.5 35 13.5 43 24 43c8.7 0 16-5.6 18-14"
+        stroke="currentColor"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
+      <circle cx="36.5" cy="13" r="4.2" fill="#E0531F" />
+    </svg>
   );
 }
 
@@ -20,12 +27,27 @@ const NAV_LINKS = [
   { href: "/#promise", label: "Our promise" },
 ];
 
-export function SiteNav({ action }: { action?: React.ReactNode }) {
+export function SiteNav() {
+  const router = useRouter();
+  const { status } = useSessionUser();
   const [open, setOpen] = useState(false);
+  const signedIn = status === "signed-in";
+
+  async function signOut() {
+    try {
+      await authClient.signOut();
+    } finally {
+      clearTastingSession();
+      setOpen(false);
+      router.push("/");
+      router.refresh();
+    }
+  }
+
   return (
     <header className="tg-nav">
       <nav className="tg-nav-inner" aria-label="Primary">
-        <Link href="/" className="tg-logo" aria-label="Twiggy home">
+        <Link href={signedIn ? "/chat" : "/"} className="tg-logo" aria-label="Twiggy home">
           <BrandMark />
           <span className="brand-name">Twiggy <span>Genie</span></span>
         </Link>
@@ -35,7 +57,12 @@ export function SiteNav({ action }: { action?: React.ReactNode }) {
           ))}
         </div>
         <div className="tg-nav-cta">
-          {action ?? (
+          {status === "loading" ? null : signedIn ? (
+            <>
+              <button type="button" onClick={signOut} className="tg-btn-ghost">Sign out</button>
+              <Link href="/chat" className="tg-btn-dark">Open Genie</Link>
+            </>
+          ) : (
             <>
               <Link href="/login" className="tg-btn-ghost">Sign in</Link>
               <Link href="/chat" className="tg-btn-dark">Ask Genie</Link>
@@ -57,9 +84,18 @@ export function SiteNav({ action }: { action?: React.ReactNode }) {
           {NAV_LINKS.map((l) => (
             <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}</Link>
           ))}
-          <Link href="/chat" onClick={() => setOpen(false)} className="tg-btn-dark">Ask Genie</Link>
-          <Link href="/login" onClick={() => setOpen(false)}>Sign in</Link>
-          <Link href="/signup" onClick={() => setOpen(false)}>Create account</Link>
+          {signedIn ? (
+            <>
+              <Link href="/chat" onClick={() => setOpen(false)} className="tg-btn-dark">Open Genie</Link>
+              <button type="button" onClick={signOut} className="tg-mobile-signout">Sign out</button>
+            </>
+          ) : (
+            <>
+              <Link href="/chat" onClick={() => setOpen(false)} className="tg-btn-dark">Ask Genie</Link>
+              <Link href="/login" onClick={() => setOpen(false)}>Sign in</Link>
+              <Link href="/signup" onClick={() => setOpen(false)}>Create account</Link>
+            </>
+          )}
         </div>
       )}
     </header>
@@ -67,6 +103,9 @@ export function SiteNav({ action }: { action?: React.ReactNode }) {
 }
 
 export function SiteFooter() {
+  const { status } = useSessionUser();
+  const signedIn = status === "signed-in";
+
   return (
     <footer className="tg-footer">
       <div className="tg-footer-inner">
@@ -85,16 +124,21 @@ export function SiteFooter() {
           <ul>
             <li><Link href="/#discover">Discover restaurants</Link></li>
             <li><Link href="/chat">Order with Genie</Link></li>
-            <li><Link href="/tasting">Quick tasting session</Link></li>
+            {!signedIn && <li><Link href="/tasting">Quick tasting session</Link></li>}
           </ul>
         </div>
         <div>
           <p className="tg-footer-title">Your space</p>
           <ul>
             <li><Link href="/chat">Your Genie</Link></li>
-            <li><Link href="/onboarding">Taste profile</Link></li>
-            <li><Link href="/signup">Create account</Link></li>
-            <li><Link href="/login">Sign in</Link></li>
+            {signedIn ? (
+              <li><Link href="/onboarding">Taste profile</Link></li>
+            ) : (
+              <>
+                <li><Link href="/signup">Create account</Link></li>
+                <li><Link href="/login">Sign in</Link></li>
+              </>
+            )}
           </ul>
         </div>
         <div>

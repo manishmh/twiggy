@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { SiteFooter, SiteNav } from "@/components/site-chrome";
+import { BrandMark, SiteFooter, SiteNav } from "@/components/site-chrome";
 
 const ROTATE = ["order", "crave", "savour", "repeat"];
 
@@ -61,6 +61,7 @@ export default function Landing() {
       <SiteNav />
       <main className="tg-landing">
         <section className="tg-hero">
+          <BrandMark className="tg-hero-mark" />
           <p className="tg-eyebrow"><span className="tg-pill">Twiggy Genie</span> · food ordering by chat</p>
           <h1 className="tg-h1">
             See what to{" "}
@@ -107,7 +108,7 @@ export default function Landing() {
         <div className="tg-strip" aria-hidden="true">
           <div className="tg-marquee">
             {[...CUISINES, ...CUISINES].map((c, idx) => (
-              <span key={idx} className="tg-marquee-item">{c}</span>
+              <span key={idx} className="tg-marquee-item">{c} <span className="tg-star" aria-hidden="true">✦</span></span>
             ))}
           </div>
         </div>
