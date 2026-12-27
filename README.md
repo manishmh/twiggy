@@ -16,6 +16,7 @@ An AI food-ordering agent for the India AI Open hackathon. Genie understands nat
 - Server-enforced diet, allergen, budget, closed-restaurant, ownership, and confirmation rules.
 - Authenticated remote MCP server (Streamable HTTP) exposing the same commerce tools to external AI clients.
 - Order tracking and cancellation with a documented simulation policy.
+- Full app dashboard: **Explore** (restaurant discovery with city, cuisine, diet, budget, rating, ETA filters), **Genie** chat with streaming tool trace, **My Orders** (history, live SSE status timeline, cancel, reorder), and **Profile**. The cart is shared across Explore, Genie, and MCP for the same user; checkout always goes through the server-side preview → explicit-confirm flow, including renewed confirmation above ₹2,000.
 
 ![Onboarding](docs/shots/onboarding-desktop.png)
 ![Chat reply with tool activity](docs/shots/chat-reply-desktop.png)
@@ -158,7 +159,7 @@ The 4 non-passes, all with zero violations: #20 was a transient service error (c
 
 ## Demo walkthrough
 
-1. Open the app and start a tasting session: pick city **Mumbai**, diet **veg**, no allergens, budget **Rs 500**.
+1. Open the app and start a tasting session: pick city **Mumbai**, diet **veg**, no allergens, budget **Rs 500**. Prefer browsing? Use **Explore** (`/explore`) to filter restaurants, open a menu, and add dishes — the same shared cart Genie sees. Checkout (`/checkout`) shows the server-authoritative preview and requires explicit **Confirm order** (renewed confirmation above ₹2,000); **My Orders** (`/orders`) tracks live status over SSE with cancel and one-tap reorder.
 2. Send *"Find me a veg lunch under Rs 350"* — watch the Searching restaurants / Reading menu chips stream in, then dish cards with ratings and prices.
 3. Say *"Add the kadai paneer combo"* (or tap through the suggestion) — the cart panel updates with quantity, price, ETA.
 4. Say *"make it two"* — quantity updates; any earlier preview is invalidated.

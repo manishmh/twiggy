@@ -595,6 +595,79 @@ export async function trackOrder(userId: string, orderId: string): Promise<Resul
   };
 }
 
+export interface OrderSummary {
+  orderId: string;
+  restaurantId: string;
+  restaurantName: string;
+  status: OrderStatus;
+  total: number;
+  placedAt: string;
+  itemCount: number;
+}
+
+/** Newest-first order history for the owning user. Display status is derived
+ * with the same lazy lifecycle as tracking (no write here). */
+export async function listOrders(userId: string): Promise<Result<OrderSummary[]>> {
+  const rows = await prisma.order.findMany({
+    where: { userId },
+    include: { items: { select: { qty: true } } },
+    orderBy: { placedAt: "desc" },
+    take: 50,
+  });
+  const names = new Map(
+    (
+      await prisma.restaurant.findMany({
+        where: { id: { in: [...new Set(rows.map((o) => o.restaurantId))] } },
+        select: { id: true, name: true },
+      })
+    ).map((r) => [r.id, r.name] as const),
+  );
+  return {
+    ok: true,
+    data: rows.map((o) => ({
+      orderId: o.id,
+      restaurantId: o.restaurantId,
+      restaurantName: names.get(o.restaurantId) ?? "Restaurant",
+      status: (o.status === "CANCELLED" ? "CANCELLED" : statusAt(o.placedAt)) as OrderStatus,
+      total: o.total,
+      placedAt: o.placedAt.toISOString(),
+      itemCount: o.items.reduce((s, i) => s + i.qty, 0),
+    })),
+  };
+}
+
+export interface ReorderResult {
+  cart: CartView;
+  added: number;
+  skipped: { name: string; reason: string }[];
+}
+
+/**
+ * Refill the cart from a past order. Every line goes through addToCart, so
+ * current availability, diet, allergen, budget-profile, and open-status
+ * rules apply — unavailable or conflicting dishes are reported, never added.
+ */
+export async function reorderFromOrder(userId: string, orderId: string): Promise<Result<ReorderResult>> {
+  const o = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: { items: true },
+  });
+  if (!o || o.userId !== userId)
+    return { ok: false, error: fail("NOT_FOUND", "Order not found.", 404) };
+  if (o.items.length === 0)
+    return { ok: false, error: fail("EMPTY_ORDER", "That order has no items to reorder.", 409) };
+  await clearCart(userId);
+  const skipped: { name: string; reason: string }[] = [];
+  let added = 0;
+  for (const i of o.items) {
+    const r = await addToCart(userId, i.dishId, i.qty);
+    if (r.ok) added += 1;
+    else skipped.push({ name: i.nameSnapshot, reason: r.error.message });
+  }
+  const cart = await prisma.cart.findUnique({ where: { userId } });
+  return { ok: true, data: { cart: await cartView(userId, cart), added, skipped } };
+}
+
 export async function cancelOrder(
   userId: string,
   orderId: string,

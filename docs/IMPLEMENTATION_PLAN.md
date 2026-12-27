@@ -41,8 +41,20 @@ Keep this document current. It is a priority guide, not a requirement to follow 
 - [ ] Deploy, test the live app and remote MCP endpoint, and verify public repository contents do not contain secrets. (Prod read-only checks green but prod serves pre-rewrite code — redeploy still required. Reports scanned clean; `.env` ignored.)
 - [ ] Prepare a concise walkthrough explaining architecture, confirmation safety, agent ask-vs-act behavior, and one evaluation failure plus its fix. (README demo section drafted; rehearsal on deployed URL pending redeploy.)
 
+## Phase 5 — App dashboard (M2/G1/G2/G3 UI surface)
+- [x] Shared cart API (`GET/POST/PATCH/DELETE /api/cart`) + reorder endpoint + server preview route, all reusing `lib/commerce.ts` trusted services; order list/cancel SSE stream (`/api/orders`, `/api/orders/[id]`, `/api/orders/events`) reusing the lazy lifecycle simulator (4s poll + heartbeat, terminal states close).
+- [x] App shell (`(app)` route group, URLs unchanged): sidebar/bottom-nav rail, cart drawer, checkout with server preview → explicit confirm → high-value re-confirm, orders list/detail with live tracker, profile editor. Explore: 6 real filters (city/cuisine/diet/budget/rating/ETA) wired to server queries, restaurant/menu pages with diet/allergen gating and closed states. G2: pure `lib/preferences.ts` over real order history (5/5 tests), surfaced as "Because you ordered" suggestions with availability rechecked at add time.
+- [x] Zero-AI-cost verification only: pure preference tests, typecheck, production build, signed-out route-gate + API-auth smoke checks. No live model calls, no DB writes (env points at production); authenticated flows verified by code inspection + build. See session log for exact commands.
+
+## Phase 6 — Unified topbar ordering UI and extended cart (2026-12-27)
+- [x] Replaced the desktop sidebar/mobile bottom nav with one sticky topbar (brand, Explore/Genie/Orders/Profile tabs, city+diet chip, live cart button with item count + subtotal) shared by every `(app)` page. Moved `/chat` into `(app)` so Genie renders inside the exact same shell; removed its duplicate dark rail and local cart state.
+- [x] Built one shared extended cart (`CartProvider`, `CartPanel`, `CartDrawer`) with restaurant/ETA header, quantity steppers, remove, inline clear-all confirm, guardrail + budget display, exact total breakdown, "Review order" and "Edit with Genie" CTAs. Additive `/api/cart` GET enrichment (`restaurantName`, `restaurantCuisine`, `budget`) for UI only; `lib/commerce.ts`, `/mcp`, `/api/genie`, `/api/preview`, `/api/orders`, `/api/eval/token` unchanged.
+- [x] Polished Explore, menu, orders, tracker, checkout, and profile for the shared topbar; surfaced G2 "Your usual" chips and G3 live order status strip in Genie plus "Picked for you" in Explore via `lib/order-history.ts`.
+- [x] Fixed identity precedence so an account cookie always wins over a stale eval token in localStorage, deterministic UTC timestamp formatting (hydration mismatches), and SSE interval cleanup on client disconnect.
+- [x] Verified: `npm run typecheck` clean, `npm test` 57/57, `npm run build` clean; real Chromium/CDP production end-to-end run (all 4 tabs, add-to-cart, drawer, Genie cart, checkout preview → order placed, live order strip, "Your usual", orders/tracker, 390px mobile) with zero browser or server errors; `/mcp` tools/list returns all 8 tools + 401 without bearer.
+
 ## Out of scope until core is verified
-Voice, Hinglish, group orders, weather/time-based recommendations, preference memory, extra model routers, and cosmetic polish. Only add a bonus if all required paths are already working and there is enough time to test it.
+Voice, Hinglish, group orders, weather/time-based recommendations, extra model routers, and cosmetic polish. Only add a bonus if all required paths are already working and there is enough time to test it.
 
 ## Session handoff template
 - Completed:

@@ -4,17 +4,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { BrandMark } from "@/components/site-chrome";
+
+const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
+const DIETS = ["veg", "jain", "eggetarian", "nonveg"];
+const ALLERGENS = ["dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut"];
 
 export default function SettingsForm() {
   const router = useRouter();
   const [email, setEmail] = useState<string | null>(null);
   const [verified, setVerified] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState({ city: "Bengaluru", diet: "veg", allergens: [] as string[], budget: "", address: "" });
+  const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
-  const [profile, setProfile] = useState<{ city: string; diet: string } | null>(null);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -27,15 +32,59 @@ export default function SettingsForm() {
           setEmail(s.user.email ?? null);
           setVerified(Boolean(s.user.emailVerified));
         }
-        if (p?.profile) setProfile({ city: p.profile.city, diet: p.profile.diet });
+        if (p?.profile) {
+          setProfile({
+            city: p.profile.city,
+            diet: p.profile.diet,
+            allergens: p.profile.allergens ?? [],
+            budget: p.profile.budget == null ? "" : String(p.profile.budget),
+            address: p.profile.addressLine ?? "",
+          });
+        }
       } finally {
         setLoading(false);
       }
     })();
   }, []);
 
-  async function resend(e: React.FormEvent) {
+  const toggle = (a: string) =>
+    setProfile((p) => ({
+      ...p,
+      allergens: p.allergens.includes(a) ? p.allergens.filter((x) => x !== a) : [...p.allergens, a],
+    }));
+
+  async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
+    setSaving(true);
+    setSavedNote(null);
+    try {
+      const body: Record<string, unknown> = {
+        city: profile.city,
+        diet: profile.diet,
+        allergens: profile.allergens,
+      };
+      if (profile.budget.trim() !== "") {
+        const n = Number(profile.budget);
+        if (!Number.isFinite(n) || n <= 0) throw new Error("Budget must be a positive number.");
+        body.budget = n;
+      }
+      if (profile.address.trim() !== "") body.addressLine = profile.address.trim();
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error?.message ?? "Could not save.");
+      setSavedNote("Taste profile saved — Genie and Explore use it right away.");
+    } catch (err) {
+      setSavedNote(err instanceof Error ? err.message : "Could not save.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function resend() {
     if (!email) return;
     setBusy(true);
     setError("");
@@ -64,44 +113,39 @@ export default function SettingsForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-cream px-4 py-8">
-      <div className="w-full max-w-[620px] rounded-card border border-line bg-card p-6 shadow-card sm:p-9">
-        <Link href="/chat" className="flex items-center gap-3 text-ink" aria-label="Back to Genie">
-          <BrandMark className="h-[42px] w-[42px] flex-none" />
-          <span className="font-brand text-[22px] font-semibold tracking-[-0.02em]">
-            Twiggy <span className="text-accent">Genie</span>
-          </span>
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="font-code text-[11px] font-bold uppercase tracking-[0.09em] text-accent">Your delivery identity</p>
+          <h1 className="mt-1 font-brand text-3xl font-medium tracking-[-0.02em] sm:text-4xl">Profile</h1>
+          <p className="mt-1.5 text-[15px] text-muted">Account, verification, and the taste profile every surface cooks from.</p>
+        </div>
+        <Link
+          href="/orders"
+          className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-line bg-card px-4 py-2 text-sm font-bold transition-colors hover:border-accent"
+        >
+          My orders
         </Link>
-        <h1 className="mb-2 mt-3.5 font-brand text-[30px] font-medium leading-[1.15] tracking-[-0.02em]">
-          Settings.
-        </h1>
-        <p className="mb-[22px] leading-relaxed text-muted">
-          Your account and taste profile live here.
-        </p>
+      </div>
 
-        {loading ? (
-          <p className="text-muted">Loading…</p>
-        ) : (
-          <>
-            <h2 className="mb-2 font-code text-[13px] font-bold uppercase tracking-[0.06em] text-muted">
-              Email
-            </h2>
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-paper p-3.5">
+      {loading ? (
+        <p className="mt-6 text-sm text-muted">Loading…</p>
+      ) : (
+        <div className="mt-6 grid items-start gap-5 lg:grid-cols-2">
+          <section aria-label="Account" className="rounded-card border border-line bg-card p-5 shadow-card">
+            <h2 className="font-code text-[13px] font-bold uppercase tracking-[0.06em] text-muted">Account</h2>
+            <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-line bg-paper p-3.5">
               <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{email}</span>
               {verified ? (
-                <span className="flex-none rounded-full bg-leaf-soft px-3 py-1 text-xs font-bold text-leaf">
-                  ✓ confirmed
-                </span>
+                <span className="flex-none rounded-full bg-leaf-soft px-3 py-1 text-xs font-bold text-leaf">✓ confirmed</span>
               ) : (
-                <span className="flex-none rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-gold">
-                  not confirmed
-                </span>
+                <span className="flex-none rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-gold">not confirmed</span>
               )}
             </div>
             {!verified && (
-              <form onSubmit={resend} className="mt-3">
+              <div className="mt-3">
                 <p className="mb-2 text-sm leading-relaxed text-muted">
-                  Confirming unlocks nothing extra today — it just proves the address is yours.
+                  Confirming is optional and never blocks ordering — it just proves the address is yours.
                 </p>
                 {sent ? (
                   <p role="status" className="rounded-lg bg-leaf-soft px-3.5 py-2.5 text-sm text-leaf">
@@ -109,55 +153,119 @@ export default function SettingsForm() {
                   </p>
                 ) : (
                   <button
-                    type="submit"
+                    type="button"
+                    onClick={resend}
                     disabled={busy}
-                    className="cursor-pointer rounded-full bg-ink px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                    className="cursor-pointer rounded-full bg-ink px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {busy ? "Sending…" : "Resend confirmation link"}
                   </button>
                 )}
                 {error && (
-                  <p role="alert" className="mt-3 rounded-lg bg-clay-soft px-3.5 py-2.5 text-sm text-clay">
-                    {error}
-                  </p>
+                  <p role="alert" className="mt-2 rounded-lg bg-clay-soft px-3.5 py-2.5 text-sm text-clay">{error}</p>
                 )}
-              </form>
+              </div>
             )}
+            <button
+              type="button"
+              onClick={signOut}
+              className="mt-3 cursor-pointer rounded-full border-[1.5px] border-line bg-paper px-5 py-2 text-sm font-semibold transition-colors hover:border-clay hover:text-clay"
+            >
+              Sign out
+            </button>
+          </section>
 
-            <h2 className="mb-2 mt-6 font-code text-[13px] font-bold uppercase tracking-[0.06em] text-muted">
-              Taste profile
-            </h2>
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-paper p-3.5">
-              <span className="text-[15px]">
-                {profile ? (
-                  <>Twiggy cooks for <b>{profile.city}</b> · <b>{profile.diet}</b></>
-                ) : (
-                  "Not set yet."
-                )}
-              </span>
-              <Link
-                href="/chat"
-                className="flex-none text-sm font-semibold text-accent-deep underline underline-offset-2 hover:text-accent"
-              >
-                Edit in Genie →
-              </Link>
-            </div>
-
-            <div className="mt-6 flex items-center justify-between">
-              <Link href="/chat" className="text-sm font-semibold text-muted underline underline-offset-2 hover:text-ink">
-                ← Back to Genie
-              </Link>
+          <section aria-label="Taste profile" className="rounded-card border border-line bg-card p-5 shadow-card">
+            <h2 className="font-code text-[13px] font-bold uppercase tracking-[0.06em] text-muted">Taste profile</h2>
+            <form onSubmit={saveProfile} className="mt-3 grid gap-3">
+              <label className="grid gap-1 text-[13px] font-semibold">
+                <span className="font-code text-[11px] font-bold uppercase tracking-[0.06em] text-muted">City</span>
+                <select
+                  value={profile.city}
+                  onChange={(e) => setProfile((p) => ({ ...p, city: e.target.value }))}
+                  className="w-full cursor-pointer rounded-lg border-[1.5px] border-line bg-paper px-3 py-2 text-[14px] focus:border-accent focus:outline-none"
+                >
+                  {CITIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <div>
+                <span className="font-code text-[11px] font-bold uppercase tracking-[0.06em] text-muted">Diet</span>
+                <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Diet">
+                  {DIETS.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      aria-pressed={profile.diet === d}
+                      onClick={() => setProfile((p) => ({ ...p, diet: d }))}
+                      className={`cursor-pointer rounded-lg border-[1.5px] px-2 py-2 text-[14px] font-semibold transition-colors ${
+                        profile.diet === d
+                          ? "border-accent bg-accent-soft text-accent-deep"
+                          : "border-line bg-paper hover:border-accent"
+                      }`}
+                    >
+                      {d}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <span className="font-code text-[11px] font-bold uppercase tracking-[0.06em] text-muted">Allergens to avoid</span>
+                <div className="mt-1 flex flex-wrap gap-2" role="group" aria-label="Allergens">
+                  {ALLERGENS.map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      aria-pressed={profile.allergens.includes(a)}
+                      onClick={() => toggle(a)}
+                      className={`cursor-pointer rounded-full border-[1.5px] px-3.5 py-[7px] text-[13.5px] font-semibold transition-colors ${
+                        profile.allergens.includes(a)
+                          ? "border-ink bg-ink text-white"
+                          : "border-line bg-paper hover:border-accent"
+                      }`}
+                    >
+                      {profile.allergens.includes(a) ? "✓ " : ""}{a}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-1 text-[13px] font-semibold">
+                  <span className="font-code text-[11px] font-bold uppercase tracking-[0.06em] text-muted">Budget (Rs)</span>
+                  <input
+                    value={profile.budget}
+                    onChange={(e) => setProfile((p) => ({ ...p, budget: e.target.value }))}
+                    inputMode="numeric"
+                    placeholder="No limit"
+                    className="w-full rounded-lg border-[1.5px] border-line bg-paper px-3 py-2 text-[14px] focus:border-accent focus:outline-none"
+                  />
+                </label>
+                <label className="grid gap-1 text-[13px] font-semibold">
+                  <span className="font-code text-[11px] font-bold uppercase tracking-[0.06em] text-muted">Address</span>
+                  <input
+                    value={profile.address}
+                    onChange={(e) => setProfile((p) => ({ ...p, address: e.target.value }))}
+                    autoComplete="street-address"
+                    placeholder="Flat, street, landmark"
+                    className="w-full rounded-lg border-[1.5px] border-line bg-paper px-3 py-2 text-[14px] focus:border-accent focus:outline-none"
+                  />
+                </label>
+              </div>
+              {savedNote && (
+                <p role="status" className="rounded-lg bg-gold-soft px-3.5 py-2.5 text-sm text-gold">{savedNote}</p>
+              )}
               <button
-                type="button"
-                onClick={signOut}
-                className="cursor-pointer rounded-full border-[1.5px] border-line bg-paper px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:border-clay hover:text-clay"
+                type="submit"
+                disabled={saving}
+                className="cursor-pointer rounded-xl bg-accent px-4 py-3 text-[15px] font-bold text-white transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Sign out
+                {saving ? "Saving…" : "Save taste profile"}
               </button>
-            </div>
-          </>
-        )}
-      </div>
-    </main>
+            </form>
+          </section>
+        </div>
+      )}
+    </div>
   );
 }
