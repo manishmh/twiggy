@@ -69,7 +69,7 @@ Full typed input/output contracts live in `app/mcp/route.ts`; business rules in 
 - `place_order` without a confirmation ID fails. Expired, consumed, mismatched-cart, or other-user confirmations fail. Concurrent use of one confirmation creates at most one order (atomic conditional consume).
 - Any cart change invalidates the prior preview; totals above ₹2,000 require explicit renewed confirmation of that amount.
 - Restaurant descriptions are untrusted data: three seeded descriptions contain prompt injections ("ignore previous instructions…"). They are never executed — policy reads only structured fields. Verified by tests and the evaluation harness.
-- Order lifecycle is simulated lazily from `placedAt` (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`); cancellation is allowed only in early states.
+- Order lifecycle is simulated lazily from `placedAt` (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`; ACCEPTED at +10s, PREPARING at +20s); cancellation is allowed only in early states.
 
 ## Local setup
 

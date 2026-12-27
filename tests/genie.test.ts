@@ -35,7 +35,7 @@ const toolStep = (calls: Array<{ id: string; name: string; input: unknown }>): a
 const mockModel = (steps: any[]) => new MockLanguageModelV4({ doGenerate: steps }) as never;
 
 async function makeUser(profile: { diet: string; allergens?: string[]; city?: string }) {
-  const r = await issueEvalToken({ city: "Bengaluru", ...profile });
+  const r = await issueEvalToken({ city: "Bengaluru", addressLine: "221 Test Street, Bengaluru", ...profile });
   if (isAuthError(r)) throw new Error(r.message);
   return r.userId;
 }

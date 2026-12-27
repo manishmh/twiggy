@@ -8,7 +8,7 @@ import { handleGenieTurn, loadProfileSnapshot, normalizeMessages, profileContext
 import { GET as cartGET } from "../app/api/cart/route";
 
 async function makeUser(profile: { diet: string; allergens?: string[]; city?: string; budget?: number }) {
-  const r = await issueEvalToken({ city: "Bengaluru", ...profile });
+  const r = await issueEvalToken({ city: "Bengaluru", addressLine: "221 Test Street, Bengaluru", ...profile });
   if (isAuthError(r)) throw new Error(r.message);
   return r.userId;
 }

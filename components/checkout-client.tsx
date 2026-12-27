@@ -33,12 +33,14 @@ export default function CheckoutClient() {
   const [address, setAddress] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [placed, setPlaced] = useState<{ orderId: string; total: number; etaMinutes: number } | null>(null);
 
   const loadPreview = useCallback(
     async (acceptHighValue = false) => {
       setBusy(true);
       setError(null);
+      setErrorCode(null);
       try {
         const res = await fetch("/api/preview", {
           method: "POST",
@@ -46,7 +48,10 @@ export default function CheckoutClient() {
           body: JSON.stringify({ acceptHighValue }),
         });
         const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(data?.error?.message ?? "Could not build a preview.");
+        if (!res.ok) {
+          setErrorCode(data?.error?.code ?? null);
+          throw new Error(data?.error?.message ?? "Could not build a preview.");
+        }
         setPreview(data.preview);
         await refresh();
       } catch (err) {
@@ -142,7 +147,33 @@ export default function CheckoutClient() {
         </Link>
       </div>
 
-      {error && (
+      {error && errorCode === "ADDRESS_REQUIRED" ? (
+        <div role="alert" className="mt-5 rounded-card border border-gold/40 bg-gold-soft p-5">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-gold">
+            <PinIcon className="h-4 w-4" /> Delivery address needed
+          </p>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink">
+            We can&apos;t place this order without a drop-off address — a city alone isn&apos;t enough
+            for the rider. Add one to your profile, then come back for a fresh preview.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link
+              href="/settings"
+              className="inline-flex cursor-pointer items-center rounded-full bg-ink px-5 py-2 text-[13px] font-bold text-white transition-colors hover:bg-accent"
+            >
+              Add delivery address
+            </Link>
+            <button
+              type="button"
+              onClick={() => loadPreview(false)}
+              disabled={busy}
+              className="cursor-pointer rounded-full border-[1.5px] border-line bg-paper px-5 py-2 text-[13px] font-bold transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {busy ? "Working…" : "Retry preview"}
+            </button>
+          </div>
+        </div>
+      ) : error ? (
         <div role="alert" className="mt-5 rounded-card border border-clay/30 bg-clay-soft p-4">
           <p className="text-sm font-semibold text-clay">{error}</p>
           <button
@@ -154,7 +185,7 @@ export default function CheckoutClient() {
             {busy ? "Working…" : "Build a fresh preview"}
           </button>
         </div>
-      )}
+      ) : null}
 
       {!preview && !error && (
         <p className="mt-6 rounded-card border border-line bg-card p-8 text-center text-sm text-muted shadow-card">
@@ -243,14 +274,21 @@ export default function CheckoutClient() {
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={confirm}
-                disabled={busy || !preview.confirmationId}
-                className="mt-4 w-full cursor-pointer rounded-xl bg-accent px-4 py-3.5 text-[16px] font-bold text-white transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {busy ? "Placing…" : `Confirm order · pay Rs ${preview.total}`}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={confirm}
+                  disabled={busy || !preview.confirmationId || !address}
+                  className="mt-4 w-full cursor-pointer rounded-xl bg-accent px-4 py-3.5 text-[16px] font-bold text-white transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {busy ? "Placing…" : `Confirm order · pay Rs ${preview.total}`}
+                </button>
+                {!address && (
+                  <p role="note" className="mt-2 text-center text-xs font-semibold text-gold">
+                    Add a delivery address in <Link href="/settings" className="underline underline-offset-2">settings</Link> to enable confirming.
+                  </p>
+                )}
+              </>
             )}
             <p className="mt-2 text-center font-code text-[11px] text-faint">
               Single-use confirmation · expires {preview.expiresAt ? formatTimestamp(preview.expiresAt) : "soon"}

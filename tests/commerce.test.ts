@@ -6,6 +6,7 @@ import {
   addToCart,
   cancelOrder,
   cartHash,
+  clearCart,
   placeOrder,
   previewOrder,
   searchRestaurants,
@@ -23,7 +24,8 @@ async function makeUser(profile: {
   city?: string;
   budget?: number;
 }) {
-  const r = await issueEvalToken({ city: "Bengaluru", ...profile });
+  // Delivery addresses are mandatory for preview/place since 2026-12-27.
+  const r = await issueEvalToken({ city: "Bengaluru", addressLine: "221 Test Street, Bengaluru", ...profile });
   if (isAuthError(r)) throw new Error(`seed user failed: ${r.message}`);
   return r.userId;
 }
@@ -205,14 +207,76 @@ describe("guardrails", () => {
 
   it("statusAt advances PLACED to DELIVERED over time", () => {
     const t0 = new Date("2026-01-01T00:00:00Z");
-    expect(statusAt(t0, new Date("2026-01-01T00:01:00Z"))).toBe("PLACED");
-    expect(statusAt(t0, new Date("2026-01-01T00:10:00Z"))).toBe("PREPARING");
+    expect(statusAt(t0, new Date("2026-01-01T00:00:05Z"))).toBe("PLACED");
+    expect(statusAt(t0, new Date("2026-01-01T00:00:15Z"))).toBe("ACCEPTED");
+    expect(statusAt(t0, new Date("2026-01-01T00:00:25Z"))).toBe("PREPARING");
+    expect(statusAt(t0, new Date("2026-01-01T00:30:00Z"))).toBe("OUT_FOR_DELIVERY");
     expect(statusAt(t0, new Date("2026-01-01T01:00:00Z"))).toBe("DELIVERED");
+  });
+
+  it("requires a delivery address to preview and place", async () => {
+    const noAddr = await issueEvalToken({ city: "Bengaluru", diet: "veg" });
+    if (isAuthError(noAddr)) throw new Error("seed user failed");
+    expect((await addToCart(noAddr.userId, vegDish.id, 1)).ok).toBe(true);
+    const blocked = await previewOrder(noAddr.userId);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) expect(blocked.error.code).toBe("ADDRESS_REQUIRED");
+
+    // A profile cleared between preview and confirm blocks placement but
+    // leaves the confirmation usable once an address is added back.
+    const u = await makeUser({ diet: "veg" });
+    expect((await addToCart(u, vegDish.id, 1)).ok).toBe(true);
+    const p = await previewOrder(u);
+    const cid = p.ok ? p.data.confirmationId! : "";
+    await prisma.evalUser.update({ where: { id: u }, data: { addressLine: null } });
+    const stale = await placeOrder(u, cid);
+    expect(stale.ok).toBe(false);
+    if (!stale.ok) expect(stale.error.code).toBe("ADDRESS_REQUIRED");
+    await prisma.evalUser.update({ where: { id: u }, data: { addressLine: "221 Test Street, Bengaluru" } });
+    expect((await placeOrder(u, cid)).ok).toBe(true);
   });
 
   it("cart hash is stable", () => {
     const h1 = cartHash("R001", [{ dishId: "D1", qty: 1, unitPrice: 100 }]);
     const h2 = cartHash("R001", [{ dishId: "D1", qty: 1, unitPrice: 100 }]);
     expect(h1).toBe(h2);
+  });
+
+  it("releases the restaurant binding when the last line is removed", async () => {
+    const u = await makeUser({ diet: "veg" });
+    expect((await addToCart(u, vegDish.id, 1)).ok).toBe(true);
+    const removed = await updateCartItem(u, vegDish.id, 0);
+    expect(removed.ok).toBe(true);
+    if (removed.ok) {
+      expect(removed.data.lines.length).toBe(0);
+      expect(removed.data.restaurantId).toBeNull();
+    }
+    const view = await viewCart(u);
+    expect(view.ok && view.data.restaurantId).toBeNull();
+
+    // A different restaurant's dish now adds cleanly instead of a phantom
+    // CART_RESTAURANT_MISMATCH on a visibly empty cart.
+    const other = await prisma.dish.findFirstOrThrow({
+      where: {
+        restaurantId: { not: openRest.id },
+        vegType: "veg",
+        allergens: { isEmpty: true },
+        restaurant: { isOpen: true },
+      },
+    });
+    const added = await addToCart(u, other.id, 1);
+    expect(added.ok).toBe(true);
+    if (added.ok) expect(added.data.restaurantId).toBe(other.restaurantId);
+  });
+
+  it("clear returns an unbound empty cart", async () => {
+    const u = await makeUser({ diet: "veg" });
+    expect((await addToCart(u, vegDish.id, 1)).ok).toBe(true);
+    const cleared = await clearCart(u);
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) {
+      expect(cleared.data.lines.length).toBe(0);
+      expect(cleared.data.restaurantId).toBeNull();
+    }
   });
 });

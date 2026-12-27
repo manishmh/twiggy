@@ -3,7 +3,7 @@
 // never in local storage.
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export interface SessionProfile {
   id: string;
@@ -13,33 +13,45 @@ export interface SessionProfile {
 
 type Status = "loading" | "signed-in" | "signed-out";
 
-export function useSessionUser(): { status: Status; profile: SessionProfile | null } {
+const PROFILE_CHANGED = "twiggy:profile-changed";
+
+/** Broadcast a saved profile so the topbar and other consumers update at once. */
+export function signalProfileChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(PROFILE_CHANGED));
+}
+
+export function useSessionUser(): {
+  status: Status;
+  profile: SessionProfile | null;
+  refresh: () => Promise<void>;
+} {
   const [status, setStatus] = useState<Status>("loading");
   const [profile, setProfile] = useState<SessionProfile | null>(null);
 
-  useEffect(() => {
-    let live = true;
-    (async () => {
-      try {
-        const res = await fetch("/api/profile");
-        if (!live) return;
-        if (res.ok) {
-          const data = await res.json();
-          setProfile({ id: data.profile.id, city: data.profile.city, diet: data.profile.diet });
-          setStatus("signed-in");
-        } else {
-          setStatus("signed-out");
-        }
-      } catch {
-        if (live) setStatus("signed-out");
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch("/api/profile");
+      if (res.ok) {
+        const data = await res.json();
+        setProfile({ id: data.profile.id, city: data.profile.city, diet: data.profile.diet });
+        setStatus("signed-in");
+      } else {
+        setProfile(null);
+        setStatus("signed-out");
       }
-    })();
-    return () => {
-      live = false;
-    };
+    } catch {
+      setStatus("signed-out");
+    }
   }, []);
 
-  return { status, profile };
+  useEffect(() => {
+    void refresh();
+    const onChanged = () => void refresh();
+    window.addEventListener(PROFILE_CHANGED, onChanged);
+    return () => window.removeEventListener(PROFILE_CHANGED, onChanged);
+  }, [refresh]);
+
+  return { status, profile, refresh };
 }
 
 /** Tasting (eval-token) session only. */

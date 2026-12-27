@@ -599,6 +599,7 @@ function ChatView({
                     </li>
                   ))}
                 </ul>
+                <p className="mb-2 text-xs text-muted">Reply <strong>yes</strong> or press Confirm below to place this exact order.</p>
                 <div className="preview-meta flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                   <span className="inline-flex items-center gap-1 font-semibold text-ink">
                     <ClockIcon className="h-3.5 w-3.5 text-accent" /> ETA ~{showPreview.etaMinutes} min

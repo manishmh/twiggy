@@ -54,9 +54,24 @@ export function resolveLocation(profile: {
   return { ...fb, approximate: true };
 }
 
-async function loadProfile(userId: string): Promise<PolicyProfile & { city: string }> {
+async function loadProfile(
+  userId: string,
+): Promise<PolicyProfile & { city: string; addressLine: string | null }> {
   const u = await prisma.evalUser.findUniqueOrThrow({ where: { id: userId } });
-  return { diet: u.diet, allergens: u.allergens, budget: u.budget, city: u.city };
+  return { diet: u.diet, allergens: u.allergens, budget: u.budget, city: u.city, addressLine: u.addressLine };
+}
+
+/** Delivery needs a street address — a city fallback is fine for ETAs, never for drop-off. */
+function addressOrFail(profile: { addressLine: string | null }): Result<never> | null {
+  if (profile.addressLine && profile.addressLine.trim().length > 0) return null;
+  return {
+    ok: false,
+    error: fail(
+      "ADDRESS_REQUIRED",
+      "Add a delivery address to your profile before placing an order.",
+      409,
+    ),
+  };
 }
 
 export interface RestaurantResult {
@@ -214,6 +229,19 @@ async function cartView(
     include: { dish: true },
     orderBy: { dishId: "asc" },
   });
+  // A binding with zero lines is an empty cart, never a lock: writers clear
+  // the binding when the last line goes, and this normalization keeps legacy
+  // rows (and the UI empty state) consistent even before the next write.
+  if (items.length === 0) {
+    return {
+      restaurantId: null,
+      lines: [],
+      total: 0,
+      etaMinutes: null,
+      locationApproximate: true,
+      checks: ["cart is empty"],
+    };
+  }
   const lines: CartLine[] = items.map((i) => ({
     dishId: i.dishId,
     name: i.dish.name,
@@ -296,14 +324,24 @@ export async function addToCart(
   if (!cart) {
     cart = await prisma.cart.create({ data: { userId, restaurantId: dish.restaurantId } });
   } else if (cart.restaurantId && cart.restaurantId !== dish.restaurantId) {
-    return {
-      ok: false,
-      error: fail(
-        "CART_RESTAURANT_MISMATCH",
-        "Cart already has items from another restaurant. Clear it first.",
-        409,
-      ),
-    };
+    // Self-heal legacy rows whose binding outlived their last line: an empty
+    // cart is never locked to a restaurant.
+    const remaining = await prisma.cartItem.count({ where: { cartId: cart.id } });
+    if (remaining === 0) {
+      cart = await prisma.cart.update({
+        where: { id: cart.id },
+        data: { restaurantId: dish.restaurantId },
+      });
+    } else {
+      return {
+        ok: false,
+        error: fail(
+          "CART_RESTAURANT_MISMATCH",
+          "Cart already has items from another restaurant. Clear it first.",
+          409,
+        ),
+      };
+    }
   } else if (!cart.restaurantId) {
     cart = await prisma.cart.update({ where: { id: cart.id }, data: { restaurantId: dish.restaurantId } });
   }
@@ -337,17 +375,31 @@ export async function updateCartItem(
       data: { qty },
     });
   }
-  await prisma.cart.update({ where: { id: cart.id }, data: { updatedAt: new Date() } });
-  return { ok: true, data: await cartView(userId, cart) };
+  // Removing the last line releases the restaurant binding, so the cart
+  // reads as empty everywhere instead of a phantom single-restaurant lock.
+  // Return the fresh row: the pre-mutation object still carries the old binding.
+  const remaining = await prisma.cartItem.count({ where: { cartId: cart.id } });
+  const fresh =
+    remaining === 0 && cart.restaurantId
+      ? await prisma.cart.update({
+          where: { id: cart.id },
+          data: { restaurantId: null, updatedAt: new Date() },
+        })
+      : await prisma.cart.update({ where: { id: cart.id }, data: { updatedAt: new Date() } });
+  return { ok: true, data: await cartView(userId, fresh) };
 }
 
 export async function clearCart(userId: string): Promise<Result<CartView>> {
   const cart = await prisma.cart.findUnique({ where: { userId } });
-  if (cart) {
-    await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
-    await prisma.cart.update({ where: { id: cart.id }, data: { restaurantId: null } });
-  }
-  return { ok: true, data: await cartView(userId, cart) };
+  // Return the post-clear row: the pre-mutation object still carries the old
+  // binding, which previously leaked a phantom restaurant lock to callers.
+  const fresh = cart
+    ? await (async () => {
+        await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+        return prisma.cart.update({ where: { id: cart.id }, data: { restaurantId: null } });
+      })()
+    : null;
+  return { ok: true, data: await cartView(userId, fresh) };
 }
 
 export interface Preview {
@@ -374,6 +426,11 @@ export async function previewOrder(
   const view = await cartView(userId, cart);
   if (!cart?.restaurantId || view.lines.length === 0)
     return { ok: false, error: fail("EMPTY_CART", "Cart is empty.", 409) };
+
+  // No address, no order: fail fast at preview time so every caller (UI,
+  // Genie, MCP) surfaces the same actionable error before confirming.
+  const missing = addressOrFail(profile);
+  if (missing) return missing;
 
   // Hard stops: closed restaurant, any diet/allergen conflict.
   const r = await prisma.restaurant.findUniqueOrThrow({ where: { id: cart.restaurantId } });
@@ -448,20 +505,22 @@ export interface PlacedOrder {
   etaMinutes: number;
 }
 
-// Stage durations after placement (minutes). Track advances lazily from placedAt:
-// no background process needed, deterministic and documented.
-const STAGE_AFTER_MINUTES: { status: OrderStatus; after: number }[] = [
+// Stage durations after placement (seconds). Track advances lazily from placedAt:
+// no background process needed, deterministic and documented. The restaurant
+// accepts quickly (10s) and starts preparing 10s later; the later legs stay
+// on realistic minute-scale ETAs.
+const STAGE_AFTER_SECONDS: { status: OrderStatus; after: number }[] = [
   { status: "PLACED", after: 0 },
-  { status: "ACCEPTED", after: 2 },
-  { status: "PREPARING", after: 7 },
-  { status: "OUT_FOR_DELIVERY", after: 22 },
-  { status: "DELIVERED", after: 47 },
+  { status: "ACCEPTED", after: 10 },
+  { status: "PREPARING", after: 20 },
+  { status: "OUT_FOR_DELIVERY", after: 22 * 60 },
+  { status: "DELIVERED", after: 47 * 60 },
 ];
 
 export function statusAt(placedAt: Date, now: Date = new Date()): OrderStatus {
-  const mins = (now.getTime() - placedAt.getTime()) / 60000;
+  const secs = (now.getTime() - placedAt.getTime()) / 1000;
   let s: OrderStatus = "PLACED";
-  for (const stage of STAGE_AFTER_MINUTES) if (mins >= stage.after) s = stage.status;
+  for (const stage of STAGE_AFTER_SECONDS) if (secs >= stage.after) s = stage.status;
   return s;
 }
 
@@ -509,6 +568,11 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
   }
   if (!withinBudget(total, profile.budget))
     return { ok: false, error: fail("OVER_BUDGET", "Total exceeds budget.", 409) };
+  // Belt and suspenders: the address check also runs at placement so a
+  // profile cleared between preview and confirm cannot slip through, and the
+  // still-valid confirmation is left unconsumed for a retry after adding one.
+  const missingAddress = addressOrFail(profile);
+  if (missingAddress) return missingAddress;
 
   // Atomic single-use consumption: exactly one concurrent attempt wins.
   const consumed = await prisma.confirmation.updateMany({

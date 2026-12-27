@@ -131,12 +131,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     refresh();
   }, [refresh]);
 
-  // Cart changes can come from Genie tool calls on the chat page, so listen
-  // for a lightweight same-tab signal as well as explicit refresh() calls.
+  // Cart changes can come from Genie tool calls or a saved profile (budget,
+  // city, address), so listen for same-tab signals as well as refresh() calls.
   useEffect(() => {
     const onChanged = () => void refresh();
     window.addEventListener("twiggy:cart-changed", onChanged);
-    return () => window.removeEventListener("twiggy:cart-changed", onChanged);
+    window.addEventListener("twiggy:profile-changed", onChanged);
+    return () => {
+      window.removeEventListener("twiggy:cart-changed", onChanged);
+      window.removeEventListener("twiggy:profile-changed", onChanged);
+    };
   }, [refresh]);
 
   const mutate = useCallback(

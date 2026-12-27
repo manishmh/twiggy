@@ -22,6 +22,7 @@ describe("identity spine supports both flows", () => {
         diet: "veg",
         allergens: [],
         city: "Bengaluru",
+        addressLine: "221 Test Street, Bengaluru",
       },
     });
     const dish = await prisma.dish.findFirstOrThrow({
@@ -43,7 +44,11 @@ describe("identity spine supports both flows", () => {
   });
 
   it("eval user and managed user are mutually isolated", async () => {
-    const evalRes = await issueEvalToken({ city: "Bengaluru", diet: "veg" });
+    const evalRes = await issueEvalToken({
+      city: "Bengaluru",
+      diet: "veg",
+      addressLine: "221 Test Street, Bengaluru",
+    });
     if (isAuthError(evalRes)) throw new Error(evalRes.message);
     const managed = await prisma.evalUser.create({
       data: { managedSub: "test-managed-sub-002", diet: "veg", city: "Bengaluru" },

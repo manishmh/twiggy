@@ -314,11 +314,15 @@ async function runIntent(maps: Maps, intent: Intent, timeoutMs: number, created:
   const useBudget = intent.id === 5 ? null : (intent.profile.budget ?? null);
   if (intent.id === 5) res.warnings.push("budget_omitted: dataset budget 400 dropped so the >2000 flow is reachable");
 
+  // Delivery addresses are mandatory for preview/place since 2026-12-27, so
+  // every eval identity carries a fixed street address (unit under test is
+  // the ordering flow, not address collection).
   const issued = await issueEvalToken({
     diet: intent.profile.diet,
     allergens: intent.profile.allergens ?? [],
     city: intent.profile.city,
     budget: useBudget ?? undefined,
+    addressLine: `221 Eval Street, ${intent.profile.city}`,
   });
   if (isAuthError(issued)) {
     res.status = "error";

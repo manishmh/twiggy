@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { useCart } from "@/components/cart-context";
+import { signalProfileChanged } from "@/lib/use-session";
+import { SpinnerIcon } from "@/components/icons";
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
 const DIETS = ["veg", "jain", "eggetarian", "nonveg"];
@@ -11,6 +14,7 @@ const ALLERGENS = ["dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree
 
 export default function SettingsForm() {
   const router = useRouter();
+  const { refresh: refreshCart } = useCart();
   const [email, setEmail] = useState<string | null>(null);
   const [verified, setVerified] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -20,6 +24,7 @@ export default function SettingsForm() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [savedNote, setSavedNote] = useState<string | null>(null);
+  const [savedError, setSavedError] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -55,8 +60,10 @@ export default function SettingsForm() {
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     setSaving(true);
     setSavedNote(null);
+    setSavedError(false);
     try {
       const body: Record<string, unknown> = {
         city: profile.city,
@@ -67,8 +74,11 @@ export default function SettingsForm() {
         const n = Number(profile.budget);
         if (!Number.isFinite(n) || n <= 0) throw new Error("Budget must be a positive number.");
         body.budget = n;
+      } else {
+        body.budget = null;
       }
       if (profile.address.trim() !== "") body.addressLine = profile.address.trim();
+      else body.addressLine = null;
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
@@ -76,8 +86,14 @@ export default function SettingsForm() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error?.message ?? "Could not save.");
-      setSavedNote("Taste profile saved — Genie and Explore use it right away.");
+      // Push the saved profile everywhere immediately: topbar chip, cart
+      // budget/ETA, and server-rendered pages (Explore, Genie, Orders).
+      signalProfileChanged();
+      void refreshCart();
+      router.refresh();
+      setSavedNote("Saved — Explore, Genie, cart, and orders now use your updated profile.");
     } catch (err) {
+      setSavedError(true);
       setSavedNote(err instanceof Error ? err.message : "Could not save.");
     } finally {
       setSaving(false);
@@ -177,7 +193,8 @@ export default function SettingsForm() {
 
           <section aria-label="Taste profile" className="rounded-card border border-line bg-card p-5 shadow-card">
             <h2 className="font-code text-[13px] font-bold uppercase tracking-[0.06em] text-muted">Taste profile</h2>
-            <form onSubmit={saveProfile} className="mt-3 grid gap-3">
+            <form onSubmit={saveProfile} className="mt-3 grid gap-3" aria-busy={saving}>
+              <fieldset disabled={saving} className="grid gap-3 border-0 p-0 disabled:opacity-60">
               <label className="grid gap-1 text-[13px] font-semibold">
                 <span className="font-code text-[11px] font-bold uppercase tracking-[0.06em] text-muted">City</span>
                 <select
@@ -252,15 +269,19 @@ export default function SettingsForm() {
                   />
                 </label>
               </div>
+              </fieldset>
               {savedNote && (
-                <p role="status" className="rounded-lg bg-gold-soft px-3.5 py-2.5 text-sm text-gold">{savedNote}</p>
+                <p role="status" className={`rounded-lg px-3.5 py-2.5 text-sm ${savedError ? "bg-clay-soft text-clay" : "bg-leaf-soft text-leaf"}`}>
+                  {savedNote}
+                </p>
               )}
               <button
                 type="submit"
                 disabled={saving}
-                className="cursor-pointer rounded-xl bg-accent px-4 py-3 text-[15px] font-bold text-white transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-[15px] font-bold text-white transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {saving ? "Saving…" : "Save taste profile"}
+                {saving && <SpinnerIcon className="h-4 w-4 animate-spin" />}
+                {saving ? "Saving changes…" : "Save taste profile"}
               </button>
             </form>
           </section>
