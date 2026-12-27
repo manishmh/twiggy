@@ -166,11 +166,12 @@ export default function Home() {
 }
 
 function LoginView({ onSession }: { onSession: (s: Session) => void }) {
-  const [mode, setMode] = useState<"tasting" | "account">("tasting");
+  const [mode, setMode] = useState<"signup" | "login" | "tasting">("signup");
   const [city, setCity] = useState("Bengaluru");
   const [diet, setDiet] = useState("veg");
   const [allergens, setAllergens] = useState<string[]>([]);
   const [budget, setBudget] = useState("");
+  const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -217,28 +218,29 @@ function LoginView({ onSession }: { onSession: (s: Session) => void }) {
           Tell Genie your city and diet. It searches real restaurants, respects your
           allergies and budget, and only orders when you say so.
         </p>
-        <div className="chip-row" role="tablist" aria-label="Session type">
+        <div className="chip-row" role="tablist" aria-label="Get started">
           <button
             type="button"
             role="tab"
-            aria-selected={mode === "tasting"}
+            aria-selected={mode === "signup"}
             className="chip"
-            onClick={() => { setMode("tasting"); setError(""); }}
+            onClick={() => { setMode("signup"); setError(""); }}
           >
-            Tasting session
+            Create account
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected={mode === "account"}
+            aria-selected={mode === "login"}
             className="chip"
-            onClick={() => { setMode("account"); setError(""); }}
+            onClick={() => { setMode("login"); setError(""); }}
           >
-            Account
+            Log in
           </button>
         </div>
         {mode === "tasting" ? (
         <form onSubmit={start}>
+          <p className="onboard-sub">No account needed. Your picks apply to this tasting session only.</p>
           <span className="field-label" id="city-label">City</span>
           <div className="pick-grid" role="group" aria-labelledby="city-label">
             {CITIES.map((c) => (
@@ -290,15 +292,31 @@ function LoginView({ onSession }: { onSession: (s: Session) => void }) {
           </div>
           {error && <p role="alert" className="form-error">{error}</p>}
           <button type="submit" disabled={busy} className="cta">{busy ? "Starting your session…" : "Start ordering"}</button>
+          <p className="onboard-sub">
+            <button type="button" className="linklike" onClick={() => { setMode("signup"); setError(""); }}>
+              ← Back to account sign up
+            </button>
+          </p>
         </form>
         ) : (
-          <AccountForm
-            city={city} setCity={setCity}
-            diet={diet} setDiet={setDiet}
-            allergens={allergens} toggleAllergen={toggle}
-            budget={budget} setBudget={setBudget}
-            onSession={onSession}
-          />
+          <>
+            <AccountForm
+              key={mode}
+              fixedTab={mode === "login" ? "login" : "signup"}
+              city={city} setCity={setCity}
+              diet={diet} setDiet={setDiet}
+              allergens={allergens} toggleAllergen={toggle}
+              budget={budget} setBudget={setBudget}
+              address={address} setAddress={setAddress}
+              onSession={onSession}
+            />
+            <p className="onboard-sub">
+              Just exploring?{" "}
+              <button type="button" className="linklike" onClick={() => { setMode("tasting"); setError(""); }}>
+                Start a tasting session instead →
+              </button>
+            </p>
+          </>
         )}
       </div>
     </main>
@@ -306,14 +324,16 @@ function LoginView({ onSession }: { onSession: (s: Session) => void }) {
 }
 
 function AccountForm(props: {
+  fixedTab: "login" | "signup";
   city: string; setCity: (c: string) => void;
   diet: string; setDiet: (d: string) => void;
   allergens: string[]; toggleAllergen: (a: string) => void;
   budget: string; setBudget: (b: string) => void;
+  address: string; setAddress: (a: string) => void;
   onSession: (s: Session) => void;
 }) {
-  const { city, setCity, diet, setDiet, allergens, toggleAllergen, budget, setBudget, onSession } = props;
-  const [tab, setTab] = useState<"login" | "signup">("login");
+  const { fixedTab, city, setCity, diet, setDiet, allergens, toggleAllergen, budget, setBudget, address, setAddress, onSession } = props;
+  const [tab, setTab] = useState<"login" | "signup">(fixedTab);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -326,6 +346,7 @@ function AccountForm(props: {
       if (!Number.isFinite(n) || n <= 0) throw new Error("Budget must be a positive number.");
       body.budget = n;
     }
+    if (address.trim() !== "") body.addressLine = address.trim();
     return body;
   }
 
@@ -374,20 +395,11 @@ function AccountForm(props: {
 
   return (
     <form onSubmit={submit}>
-      <div className="chip-row" role="tablist" aria-label="Account action">
-        {(["login", "signup"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            className="chip"
-            onClick={() => { setTab(t); setError(""); }}
-          >
-            {t === "login" ? "Log in" : "Sign up"}
-          </button>
-        ))}
-      </div>
+      <p className="onboard-sub">
+        {tab === "signup"
+          ? "Create your account below — your city, diet, allergens, address and budget are saved as your preferences."
+          : "Welcome back — log in to restore your profile, cart and orders."}
+      </p>
       <label className="field-label" htmlFor="acct-email">Email</label>
       <div className="input-wrap">
         <input
@@ -467,6 +479,17 @@ function AccountForm(props: {
               placeholder="e.g. 500 per order"
             />
           </div>
+          <label className="field-label" htmlFor="acct-address">Delivery address (optional)</label>
+          <div className="input-wrap">
+            <input
+              id="acct-address"
+              className="text-input"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              autoComplete="street-address"
+              placeholder="Flat, street, landmark"
+            />
+          </div>
         </>
       )}
       {error && <p role="alert" className="form-error">{error}</p>}
@@ -488,6 +511,7 @@ function RailProfileEditor({ session }: { session: Session }) {
   const [city, setCity] = useState(session.city);
   const [diet, setDiet] = useState(session.diet);
   const [budget, setBudget] = useState("");
+  const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -502,6 +526,7 @@ function RailProfileEditor({ session }: { session: Session }) {
         if (!Number.isFinite(n) || n <= 0) throw new Error("Budget must be a positive number.");
         body.budget = n;
       }
+      if (address.trim() !== "") body.addressLine = address.trim();
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: authHeaders(session, { "content-type": "application/json" }),
@@ -557,6 +582,17 @@ function RailProfileEditor({ session }: { session: Session }) {
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
               inputMode="numeric"
+              placeholder="leave blank to keep"
+            />
+          </div>
+          <label className="field-label" htmlFor="rail-address">Delivery address (optional)</label>
+          <div className="input-wrap">
+            <input
+              id="rail-address"
+              className="text-input"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              autoComplete="street-address"
               placeholder="leave blank to keep"
             />
           </div>

@@ -187,6 +187,18 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 .cta:hover:not(:disabled) { background: var(--accent-deep); }
 .cta:disabled { opacity: 0.55; cursor: wait; }
 .cta:active:not(:disabled) { transform: scale(0.99); }
+.linklike {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent-deep);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.linklike:hover { color: var(--accent); }
 
 .form-error {
   background: var(--red-soft);
