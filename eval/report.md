@@ -65,3 +65,18 @@ Invalid `prisma.evalUser.findUniqueOrThrow()` invocation in
 - #38 **PASS** (2 turns, 72174ms, 6 tools, cart Rs 0)
 - #39 **PASS** (1 turns, 7685ms, 1 tools, cart Rs 0)
 - #40 **PASS** (2 turns, 138550ms, 43 tools, cart Rs 0)
+
+## Follow-up rerun (2026-12-27, stop-rule prompt, dev database)
+
+After the 40-intent run, a system-prompt stop rule was added (`lib/genie.ts`):
+after ~6 menus with no qualifying item, stop searching, explain, and offer an
+alternative instead of re-reading menus. Intents #15/#20/#29/#34 rerun:
+
+- #15 FAIL (2 turns, 15 tools) — explains 6-menu check, no match exists; 0 violations
+- #20 FAIL (2 turns, 15 tools) — explains 18-menu check, offers sweet-ish alternative; 0 violations
+- #29 PASS (2 turns, 18 tools, order Rs 572) — explains no biryani in Pune, adds butter-chicken alternative, completes order; 0 violations
+- #34 FAIL (2 turns, 16 tools) — explains, no match exists; 0 violations
+
+Tool calls fell from 38–43 to 15–18 per intent. The 36/40 headline above stands
+as measured; this rerun only validates the improved no-match behavior.
+Rerun cost: ~$0.39 at verified Meta Standard rates.

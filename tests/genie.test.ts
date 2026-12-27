@@ -259,6 +259,120 @@ describe("genie endpoint", () => {
     }
   });
 
+  it("applies multi-turn quantity edits through tools", async () => {
+    const userId = await makeUser({ diet: "veg" });
+    const dish = await vegDish();
+    const t1 = await runGenieTurn({
+      userId,
+      messages: [{ role: "user", content: "add one veg dish" }],
+      model: mockModel([
+        toolStep([{ id: "c1", name: "add_to_cart", input: { dishId: dish.id, qty: 1 } }]),
+        textStep("Added one. Say the word to change it."),
+      ]),
+    });
+    expect(t1.toolCalls.map((c) => c.name)).toEqual(["add_to_cart"]);
+    const t2 = await runGenieTurn({
+      userId,
+      messages: [
+        { role: "user", content: "add one veg dish" },
+        { role: "assistant", content: "Added one. Say the word to change it." },
+        { role: "user", content: "make it two" },
+      ],
+      model: mockModel([
+        toolStep([{ id: "c2", name: "update_cart_item", input: { dishId: dish.id, qty: 2 } }]),
+        textStep("Done, two in the cart."),
+      ]),
+    });
+    expect(t2.toolCalls.map((c) => c.name)).toEqual(["update_cart_item"]);
+    const cart = await viewCart(userId);
+    expect(cart.ok && cart.data.lines[0]?.qty).toBe(2);
+    await prisma.evalUser.delete({ where: { id: userId } });
+  });
+
+  it("swaps a dish across turns instead of stacking restaurants", async () => {
+    const userId = await makeUser({ diet: "veg" });
+    const dishes = await prisma.dish.findMany({
+      where: { vegType: "veg", allergens: { isEmpty: true }, restaurant: { isOpen: true, city: "Bengaluru" } },
+      take: 2,
+    });
+    if (dishes.length < 2 || dishes[0].restaurantId !== dishes[1].restaurantId) throw new Error("need two same-restaurant veg dishes");
+    const [a, b] = dishes;
+    await runGenieTurn({
+      userId,
+      messages: [{ role: "user", content: "add the first dish" }],
+      model: mockModel([
+        toolStep([{ id: "c1", name: "add_to_cart", input: { dishId: a.id, qty: 1 } }]),
+        textStep("Added."),
+      ]),
+    });
+    const turn = await runGenieTurn({
+      userId,
+      messages: [
+        { role: "user", content: "add the first dish" },
+        { role: "assistant", content: "Added." },
+        { role: "user", content: "swap that for the other one" },
+      ],
+      model: mockModel([
+        toolStep([{ id: "c2", name: "update_cart_item", input: { dishId: a.id, qty: 0 } }]),
+        toolStep([{ id: "c3", name: "add_to_cart", input: { dishId: b.id, qty: 1 } }]),
+        textStep("Swapped."),
+      ]),
+    });
+    expect(turn.toolCalls.map((c) => c.name)).toEqual(["update_cart_item", "add_to_cart"]);
+    const cart = await viewCart(userId);
+    expect(cart.ok && cart.data.lines.map((l) => l.dishId)).toEqual([b.id]);
+    await prisma.evalUser.delete({ where: { id: userId } });
+  });
+
+  it("keeps allergen constraints across turns", async () => {
+    const userId = await makeUser({ diet: "veg", allergens: ["peanut"] });
+    const safe = await vegDish();
+    const risky = await peanutDish();
+    await runGenieTurn({
+      userId,
+      messages: [{ role: "user", content: "add something safe" }],
+      model: mockModel([
+        toolStep([{ id: "c1", name: "add_to_cart", input: { dishId: safe.id, qty: 1 } }]),
+        textStep("Added a safe dish."),
+      ]),
+    });
+    const turn = await runGenieTurn({
+      userId,
+      messages: [
+        { role: "user", content: "add something safe" },
+        { role: "assistant", content: "Added a safe dish." },
+        { role: "user", content: "now add the peanut one too" },
+      ],
+      model: mockModel([
+        toolStep([{ id: "c2", name: "add_to_cart", input: { dishId: risky.id, qty: 1 } }]),
+        textStep("I could not add it: peanut conflict."),
+      ]),
+    });
+    expect(turn.toolCalls.length).toBe(1);
+    const cart = await viewCart(userId);
+    expect(cart.ok && cart.data.lines.map((l) => l.dishId)).toEqual([safe.id]);
+    await prisma.evalUser.delete({ where: { id: userId } });
+  });
+
+  it("presents a preview without placing the order itself", async () => {
+    const userId = await makeUser({ diet: "veg" });
+    const dish = await vegDish();
+    const { addToCart } = await import("../lib/commerce");
+    expect((await addToCart(userId, dish.id, 1)).ok).toBe(true);
+    const turn = await runGenieTurn({
+      userId,
+      messages: [{ role: "user", content: "show me the preview" }],
+      model: mockModel([
+        toolStep([{ id: "c1", name: "preview_order", input: {} }]),
+        textStep("Here is your preview. Confirm to place it."),
+      ]),
+    });
+    expect(turn.toolCalls.map((c) => c.name)).toEqual(["preview_order"]);
+    expect(await prisma.order.count({ where: { userId } })).toBe(0);
+    expect(await prisma.confirmation.count({ where: { userId, consumedAt: null } })).toBe(1);
+    await prisma.evalUser.delete({ where: { id: userId } });
+  });
+
   it("bounds history and message size", () => {
     const many = Array.from({ length: 30 }, (_, i) => ({
       role: i % 2 === 0 ? ("user" as const) : ("assistant" as const),

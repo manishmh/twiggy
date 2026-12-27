@@ -553,6 +553,21 @@ async function isolationChecks(maps: Maps): Promise<{ name: string; pass: boolea
 
 // ---------------------------------------------------------------- reporting
 
+// Verified Meta Model API Standard rates per 1M tokens (dev.meta.ai,
+// fetched 2026-12-26). Model families other than muse-spark have no
+// verified rate here and report null.
+const MODEL_PRICES: Record<string, { input: number; output: number }> = {
+  "muse-spark-1.3": { input: 1.25, output: 4.25 },
+  "muse-spark-1.2": { input: 1.25, output: 4.25 },
+  "muse-spark-1.1": { input: 1.25, output: 4.25 },
+};
+
+function costUsd(input: number, output: number, model: string): number | null {
+  const p = MODEL_PRICES[model];
+  if (!p) return null;
+  return Math.round((input * (p.input / 1e6) + output * (p.output / 1e6)) * 100) / 100;
+}
+
 function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0;
   const i = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1);
@@ -604,8 +619,9 @@ function summarize(results: IntentResult[], model: string, startedAt: string, ms
       p95: percentile(lats, 95),
     },
     toolCalls: { avg: totalTools / Math.max(1, attempted), total: totalTools, byTool: toolNames },
-    tokens: { input: inTok, output: outTok, unmeasuredIntents: unmeasured, costUsd: null as number | null },
-    costNote: "Cost unavailable: no verified per-token price for muse-spark-1.3; token counts reported without a price.",
+    tokens: { input: inTok, output: outTok, unmeasuredIntents: unmeasured, costUsd: costUsd(inTok, outTok, model) },
+    costNote:
+      "Cost from verified Meta Model API Standard pricing for muse-spark (dev.meta.ai/docs/pricing-rate-limits, fetched 2026-12-26): $1.25/1M input, $4.25/1M output. The provider usage does not split cached vs uncached input, so all input tokens are priced at the $1.25 standard rate (cached input would cost $0.15/1M, so this is a slight overestimate).",
     errorGroups: errGroups,
   };
 }
@@ -624,7 +640,7 @@ function renderMarkdown(
   L.push(`- Failed: ${summary.failed} · errors: ${summary.errors}`);
   L.push(`- Latency per intent: avg ${summary.latencyMs.avg}ms · median ${summary.latencyMs.median}ms · p95 ${summary.latencyMs.p95}ms`);
   L.push(`- Tool calls: avg ${summary.toolCalls.avg.toFixed(1)}/intent · total ${summary.toolCalls.total} (${Object.entries(summary.toolCalls.byTool).map(([k, v]) => `${k}×${v}`).join(", ")})`);
-  L.push(`- Tokens: in=${summary.tokens.input} out=${summary.tokens.output} (${summary.tokens.unmeasuredIntents} intent(s) unmeasured) · cost: unavailable (no verified price)`);
+  L.push(`- Tokens: in=${summary.tokens.input} out=${summary.tokens.output} (${summary.tokens.unmeasuredIntents} intent(s) unmeasured) · cost: ${summary.tokens.costUsd == null ? "unavailable (no verified price)" : `~$${summary.tokens.costUsd} (Meta Standard rates)`}`);
   L.push(`- Violations: ${Object.keys(summary.violations).length ? JSON.stringify(summary.violations) : "none"}${summary.violationIntents.length ? ` (intents ${summary.violationIntents.join(", ")})` : ""}`);
   L.push(`- Errors by group: ${Object.keys(summary.errorGroups).length ? JSON.stringify(summary.errorGroups) : "none"}`);
   L.push(`- Invariants: ${invariants.map((i) => `${i.name}=${i.pass ? "PASS" : "FAIL"}`).join(" · ")}`);

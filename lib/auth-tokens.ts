@@ -32,7 +32,8 @@ export interface AuthError {
   message: string;
 }
 
-function validProfile(p: EvalProfileInput): string | null {
+/** Shared profile validation for eval tokens and account signup. */
+export function validProfile(p: EvalProfileInput): string | null {
   if (!isValidDiet(p.diet ?? "")) return "diet must be veg, jain, eggetarian, or nonveg";
   if (p.allergens !== undefined) {
     if (!Array.isArray(p.allergens) || p.allergens.some((a) => typeof a !== "string" || !a.trim()))
@@ -112,4 +113,26 @@ export async function resolveBearer(req: Request): Promise<Identity | AuthError>
 
 export function isAuthError(x: object): x is AuthError {
   return "status" in x && typeof (x as AuthError).status === "number";
+}
+
+/**
+ * Unified app identity: eval/MCP bearer tokens first, then the Better Auth
+ * browser session cookie (mapped to the same EvalUser spine). /mcp keeps
+ * using resolveBearer (bearer-only); browser-facing routes use this.
+ */
+export async function resolveAppUser(req: Request): Promise<Identity | AuthError> {
+  const header = req.headers.get("authorization") ?? "";
+  if (/^Bearer /i.test(header.trim())) return resolveBearer(req);
+  try {
+    const { commerceUserForSession } = await import("./auth");
+    const via = await commerceUserForSession(req.headers);
+    if ("error" in via) {
+      return via.error === "NEEDS_PROFILE"
+        ? { status: 403, code: "NEEDS_PROFILE", message: "Signed in, but no commerce profile is linked yet." }
+        : { status: 401, code: "NO_TOKEN", message: "Missing bearer token." };
+    }
+    return { kind: "managed", userId: via.userId };
+  } catch {
+    return { status: 401, code: "NO_TOKEN", message: "Missing bearer token." };
+  }
 }

@@ -10,5 +10,6 @@ export default defineConfig({
   test: {
     testTimeout: 120_000,
     hookTimeout: 120_000,
+    setupFiles: ["./tests/setup-env.ts"],
   },
 });

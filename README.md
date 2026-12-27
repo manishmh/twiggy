@@ -44,7 +44,7 @@ Browser chat / external MCP client
 - **Commerce services** (`lib/commerce.ts`) + **policy checks** (`lib/policy.ts`) are the single trusted path for Genie, the MCP server, and the web UI. The LLM proposes actions; server code validates and executes them.
 - **MCP server** (`app/mcp/route.ts`): official MCP TypeScript SDK, Streamable HTTP in stateless mode, bearer-authenticated per user.
 - **Genie agent** (`lib/genie.ts`, `app/api/genie/route.ts`): Meta Muse Spark 1.3 through the Vercel AI SDK with native tool calling (up to 8 steps/turn), server-injected trusted profile snapshot, SSE streaming. The model has **no `place_order` tool** — orders are placed only by `confirmGenieOrder` on the server after the client sends an explicit `confirmationId` from a displayed preview.
-- **Identity** (`lib/auth-tokens.ts`): `POST /api/eval/token` creates a fresh isolated user/profile and returns a bearer token accepted by `/mcp` and `/api/genie`. Managed Neon Auth JWTs map to linked profiles. Every cart, confirmation, and order is owned by one authenticated user.
+- **Identity** (`lib/auth.ts`, `lib/auth-tokens.ts`): one `EvalUser` spine for every caller. Better Auth accounts (email/password, HTTP-only cookie sessions) auto-provision a linked commerce profile on signup; eval tokens stay bearer-based for MCP; Managed Neon Auth JWTs can map through the same link. Every cart, confirmation, and order is owned by one authenticated user.
 
 ## The eight MCP tools
 
@@ -89,10 +89,18 @@ npm run dev
 | Variable | Purpose |
 |---|---|
 | `DATABASE_URL` / `DATABASE_URL_UNPOOLED` | Neon Postgres (use the **dev** branch locally; production is deployed) |
-| `NEON_AUTH_BASE_URL` / `NEON_AUTH_JWKS_URL` | Managed Neon Auth (normal signup/login) |
+| `NEON_AUTH_BASE_URL` / `NEON_AUTH_JWKS_URL` | Managed Neon Auth JWT verification (reserved path) |
+| `BETTER_AUTH_SECRET` | Session signing secret (**required** in every deployment; generate with `openssl rand -hex 32`) |
+| `BETTER_AUTH_URL` | Public app URL (`http://localhost:3000` locally; the Vercel URL in production) |
 | `META_API_KEY` | Meta API key (**server-side only**, never ships to the browser) |
 | `META_BASE_URL` | Meta API base URL (`https://api.meta.ai/v1`) |
 | `GENIE_MODEL` | Model ID (default `muse-spark-1.3`) |
+
+### Accounts and demo sessions
+
+- **Account tab** (signup/login): creates a persistent Better Auth account. Your profile (city, diet, allergens, budget) is stored server-side and restored on every login; edit it anytime from the sidebar. One account = one commerce identity across chat, cart, orders, and MCP.
+- **Tasting session** (no account): one-click demo login for trying Genie without signup. Your data is isolated to that session token.
+- **Evaluators / MCP clients**: `POST /api/eval/token` with `{diet, allergens, city, budget?}` returns `{"token": "..."}`. Use it as the `Authorization: Bearer` header against `/mcp` (and `/api/genie`) — no browser login needed. Same contract as the challenge spec; invalid profiles get a 400 with a clear code.
 
 `.env` is git-ignored. `.env.example` holds names and safe placeholders only.
 
@@ -136,16 +144,16 @@ How it works:
 ### Known methodology notes
 
 - Intent 5's dataset profile carries `budget: 400`, which would make its stated expectation (renewed confirmation above ₹2,000) unreachable — preview hard-stops with `OVER_BUDGET` first. The harness tests the stated expectation and records the deviation in the report.
-- Cost is reported as token counts only; no price is invented.
+- Cost uses verified Meta Model API Standard rates for muse-spark (dev.meta.ai, fetched 2026-12-26): $1.25/1M input, $4.25/1M output. Provider usage does not split cached input, so all input is priced at $1.25 (a slight overestimate; cached input would be $0.15). Unknown models report null instead of a guessed price.
 - Latency is per-intent wall time (sum of its turns), reported as avg/median/p95.
 
 ## Evaluation results
 
 <!-- EVAL-RESULTS: numbers below are copied from eval/report.md (run 2026-12-26, model muse-spark-1.3, dev database). -->
 
-**Live full run: 36/40 passed (90%; denominator = intents attempted), 0 constraint violations.** Latency per intent: avg 56s, median 48s, p95 137s. Tool calls: avg 11.0/intent, 439 total (search×107, menu×295, add×27, view×8, preview×2). Tokens: in 1,894,399 / out 164,489, all 40 intents measured; cost unavailable (no verified per-token price for `muse-spark-1.3`). Errors: 1 transient infra error. Invariants: cart/confirmation/order isolation + owner-confirm all PASS. Full per-intent evidence: `eval/report.json`; human summary: `eval/report.md`.
+**Live full run: 36/40 passed (90%; denominator = intents attempted), 0 constraint violations.** Latency per intent: avg 56s, median 48s, p95 137s. Tool calls: avg 11.0/intent, 439 total (search×107, menu×295, add×27, view×8, preview×2). Tokens: in 1,894,399 / out 164,489, all 40 intents measured; cost ~$3.07 at verified Meta Standard rates. Errors: 1 transient infra error. Invariants: cart/confirmation/order isolation + owner-confirm all PASS. Full per-intent evidence: `eval/report.json`; human summary: `eval/report.md`.
 
-The 4 non-passes, all with zero violations: #20 was a transient service error (clean rerun showed exemplary missing-match handling); #15/#29/#34 each asked for something the dataset does not contain (no biryani dishes in Delhi/Pune; no qualifying Hyderabad sweet ≤150) — the agent searched extensively without inventing items, but burned 38–43 tool calls re-reading the same menus instead of concluding. Known harness/agent limitation, documented in `eval/report.md`; no score was adjusted post hoc.
+The 4 non-passes, all with zero violations: #20 was a transient service error (clean rerun showed exemplary missing-match handling); #15/#29/#34 each asked for something the dataset does not contain (no biryani dishes in Delhi/Pune; no qualifying Hyderabad sweet ≤150) — the agent searched extensively without inventing items, but burned 38–43 tool calls re-reading the same menus instead of concluding. A prompt stop-rule was added afterward (`lib/genie.ts`: stop after ~6 menus, explain, offer an alternative); a targeted rerun of #15/#20/#29/#34 cut tool calls to 15–18 and flipped #29 to a pass with a completed alternative order, 0 violations. Full evidence: `eval/report.md` (+ rerun notes); the 36/40 headline stands as measured.
 
 ## Demo walkthrough
 

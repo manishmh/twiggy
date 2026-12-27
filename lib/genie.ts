@@ -79,6 +79,7 @@ const SYSTEM_PROMPT = [
   "- If the request is genuinely ambiguous (no cuisine, dish, or craving to go on), ask ONE concise clarifying question instead of guessing. Do not ask when the intent is clear.",
   "- Support follow-up edits like 'make it two' or 'swap that for something less spicy' by calling the cart tools again. A changed cart invalidates any earlier preview.",
   "- Diet, allergen, budget, and availability rules are enforced by the backend tools; relay their errors plainly and suggest alternatives.",
+  "- If after checking about six menus no dish satisfies ALL of the user's constraints, STOP searching: do not re-read menus you already checked. Explain plainly what you checked, state that nothing matches, and offer the nearest alternative or ask which constraint to relax.",
   "- Totals above Rs 2000 need an explicit renewed confirmation for that amount; say so when preview reports needsHighValueConfirm.",
   "- Keep replies short and readable. Prices in rupees (Rs).",
 ].join("\n");

@@ -1,4 +1,5 @@
 "use client";
+import { authClient } from "@/lib/auth-client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
@@ -24,6 +25,8 @@ interface Session {
   token: string;
   city: string;
   diet: string;
+  kind: "eval" | "account";
+  email?: string;
 }
 
 interface CartLine {
@@ -139,20 +142,31 @@ export default function Home() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem("twiggy_session");
-      if (raw) setSession(JSON.parse(raw));
+      if (raw) {
+        const s = JSON.parse(raw);
+        setSession({ kind: "eval", ...s });
+      }
     } catch {
       /* ignore */
     }
   }, []);
 
   if (!session) return <LoginView onSession={setSession} />;
-  return <ChatView key={session.token} session={session} onSignOut={() => {
+  return <ChatView key={`${session.kind}:${session.token || session.email}`} session={session} onSignOut={async () => {
+    if (session.kind === "account") {
+      try {
+        await authClient.signOut();
+      } catch {
+        /* best effort: clearing local state still signs out */
+      }
+    }
     localStorage.removeItem("twiggy_session");
     setSession(null);
   }} />;
 }
 
 function LoginView({ onSession }: { onSession: (s: Session) => void }) {
+  const [mode, setMode] = useState<"tasting" | "account">("tasting");
   const [city, setCity] = useState("Bengaluru");
   const [diet, setDiet] = useState("veg");
   const [allergens, setAllergens] = useState<string[]>([]);
@@ -181,7 +195,7 @@ function LoginView({ onSession }: { onSession: (s: Session) => void }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message ?? "Could not start a session.");
-      const s = { token: data.token, city, diet };
+      const s: Session = { token: data.token, city, diet, kind: "eval" };
       localStorage.setItem("twiggy_session", JSON.stringify(s));
       onSession(s);
     } catch (err) {
@@ -203,6 +217,27 @@ function LoginView({ onSession }: { onSession: (s: Session) => void }) {
           Tell Genie your city and diet. It searches real restaurants, respects your
           allergies and budget, and only orders when you say so.
         </p>
+        <div className="chip-row" role="tablist" aria-label="Session type">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "tasting"}
+            className="chip"
+            onClick={() => { setMode("tasting"); setError(""); }}
+          >
+            Tasting session
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "account"}
+            className="chip"
+            onClick={() => { setMode("account"); setError(""); }}
+          >
+            Account
+          </button>
+        </div>
+        {mode === "tasting" ? (
         <form onSubmit={start}>
           <span className="field-label" id="city-label">City</span>
           <div className="pick-grid" role="group" aria-labelledby="city-label">
@@ -256,8 +291,280 @@ function LoginView({ onSession }: { onSession: (s: Session) => void }) {
           {error && <p role="alert" className="form-error">{error}</p>}
           <button type="submit" disabled={busy} className="cta">{busy ? "Starting your session…" : "Start ordering"}</button>
         </form>
+        ) : (
+          <AccountForm
+            city={city} setCity={setCity}
+            diet={diet} setDiet={setDiet}
+            allergens={allergens} toggleAllergen={toggle}
+            budget={budget} setBudget={setBudget}
+            onSession={onSession}
+          />
+        )}
       </div>
     </main>
+  );
+}
+
+function AccountForm(props: {
+  city: string; setCity: (c: string) => void;
+  diet: string; setDiet: (d: string) => void;
+  allergens: string[]; toggleAllergen: (a: string) => void;
+  budget: string; setBudget: (b: string) => void;
+  onSession: (s: Session) => void;
+}) {
+  const { city, setCity, diet, setDiet, allergens, toggleAllergen, budget, setBudget, onSession } = props;
+  const [tab, setTab] = useState<"login" | "signup">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  function profileBody(): Record<string, unknown> {
+    const body: Record<string, unknown> = { city, diet, allergens };
+    if (budget.trim() !== "") {
+      const n = Number(budget);
+      if (!Number.isFinite(n) || n <= 0) throw new Error("Budget must be a positive number.");
+      body.budget = n;
+    }
+    return body;
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      if (tab === "login") {
+        const r = await authClient.signIn.email({ email, password });
+        if (r.error) throw new Error(r.error.message ?? "Login failed.");
+      } else {
+        const r = await authClient.signUp.email({ email, password, name: email.trim().toLowerCase() });
+        if (r.error) throw new Error(r.error.message ?? "Signup failed.");
+        // Store the chosen profile on the new account (cookie session).
+        const body = profileBody();
+        const pr = await fetch("/api/profile", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!pr.ok) {
+          const d = await pr.json().catch(() => null);
+          throw new Error(d?.error?.message ?? "Could not save profile.");
+        }
+      }
+      // Recover the persistent profile so the session reflects stored values.
+      const me = await fetch("/api/profile");
+      const meData = await me.json();
+      if (!me.ok) throw new Error(meData?.error?.message ?? "Could not load profile.");
+      const s: Session = {
+        token: "",
+        city: meData.profile.city,
+        diet: meData.profile.diet,
+        kind: "account",
+        email: email.trim().toLowerCase(),
+      };
+      localStorage.setItem("twiggy_session", JSON.stringify(s));
+      onSession(s);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Authentication failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <div className="chip-row" role="tablist" aria-label="Account action">
+        {(["login", "signup"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            className="chip"
+            onClick={() => { setTab(t); setError(""); }}
+          >
+            {t === "login" ? "Log in" : "Sign up"}
+          </button>
+        ))}
+      </div>
+      <label className="field-label" htmlFor="acct-email">Email</label>
+      <div className="input-wrap">
+        <input
+          id="acct-email"
+          className="text-input"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@example.com"
+          required
+        />
+      </div>
+      <label className="field-label" htmlFor="acct-password">Password</label>
+      <div className="input-wrap">
+        <input
+          id="acct-password"
+          className="text-input"
+          type="password"
+          autoComplete={tab === "login" ? "current-password" : "new-password"}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder={tab === "login" ? "Your password" : "At least 8 characters"}
+          required
+          minLength={tab === "login" ? undefined : 8}
+        />
+      </div>
+      {tab === "signup" && (
+        <>
+          <p className="onboard-sub">Your profile is stored with your account and reused every time you return.</p>
+          <span className="field-label" id="acct-city-label">City</span>
+          <div className="pick-grid" role="group" aria-labelledby="acct-city-label">
+            {CITIES.map((c) => (
+              <button key={c} type="button" className="pick" aria-pressed={city === c} onClick={() => setCity(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
+          <span className="field-label" id="acct-diet-label">Diet</span>
+          <div className="pick-grid four" role="group" aria-labelledby="acct-diet-label">
+            {DIETS.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                className="pick"
+                aria-pressed={diet === d.id}
+                onClick={() => setDiet(d.id)}
+                title={d.hint}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+          <span className="field-label" id="acct-allergen-label">Allergens to avoid</span>
+          <div className="chip-row" role="group" aria-labelledby="acct-allergen-label">
+            {ALLERGENS.map((a) => (
+              <button
+                key={a}
+                type="button"
+                className="chip"
+                aria-pressed={allergens.includes(a)}
+                onClick={() => toggleAllergen(a)}
+              >
+                {allergens.includes(a) ? "✓ " : ""}{a}
+              </button>
+            ))}
+          </div>
+          <label className="field-label" htmlFor="acct-budget">Budget (optional)</label>
+          <div className="input-wrap">
+            <span className="currency" aria-hidden="true">Rs</span>
+            <input
+              id="acct-budget"
+              className="text-input"
+              value={budget}
+              onChange={(e) => setBudget(e.target.value)}
+              inputMode="numeric"
+              placeholder="e.g. 500 per order"
+            />
+          </div>
+        </>
+      )}
+      {error && <p role="alert" className="form-error">{error}</p>}
+      <button type="submit" disabled={busy} className="cta">
+        {busy ? "Please wait…" : tab === "login" ? "Log in" : "Create account"}
+      </button>
+    </form>
+  );
+}
+
+function authHeaders(session: Session, extra: Record<string, string> = {}): Record<string, string> {
+  const h: Record<string, string> = { ...extra };
+  if (session.token) h.Authorization = `Bearer ${session.token}`;
+  return h;
+}
+
+function RailProfileEditor({ session }: { session: Session }) {
+  const [open, setOpen] = useState(false);
+  const [city, setCity] = useState(session.city);
+  const [diet, setDiet] = useState(session.diet);
+  const [budget, setBudget] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setNote("");
+    try {
+      const body: Record<string, unknown> = { city, diet };
+      if (budget.trim() !== "") {
+        const n = Number(budget);
+        if (!Number.isFinite(n) || n <= 0) throw new Error("Budget must be a positive number.");
+        body.budget = n;
+      }
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: authHeaders(session, { "content-type": "application/json" }),
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message ?? "Could not save profile.");
+      try {
+        const raw = localStorage.getItem("twiggy_session");
+        if (raw) {
+          const s = JSON.parse(raw);
+          localStorage.setItem("twiggy_session", JSON.stringify({ ...s, city: data.profile.city, diet: data.profile.diet }));
+        }
+      } catch {
+        /* ignore */
+      }
+      setNote("Profile saved. New chats use these values.");
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : "Could not save profile.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="rail-profile">
+      <button type="button" className="rail-btn" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        {open ? "Hide profile" : "Edit profile"}
+      </button>
+      {open && (
+        <form onSubmit={save}>
+          <span className="field-label">City</span>
+          <div className="pick-grid" role="group" aria-label="Profile city">
+            {CITIES.map((c) => (
+              <button key={c} type="button" className="pick" aria-pressed={city === c} onClick={() => setCity(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
+          <span className="field-label">Diet</span>
+          <div className="pick-grid four" role="group" aria-label="Profile diet">
+            {DIETS.map((d) => (
+              <button key={d.id} type="button" className="pick" aria-pressed={diet === d.id} onClick={() => setDiet(d.id)} title={d.hint}>
+                {d.label}
+              </button>
+            ))}
+          </div>
+          <label className="field-label" htmlFor="rail-budget">Budget (Rs, optional)</label>
+          <div className="input-wrap">
+            <input
+              id="rail-budget"
+              className="text-input"
+              value={budget}
+              onChange={(e) => setBudget(e.target.value)}
+              inputMode="numeric"
+              placeholder="leave blank to keep"
+            />
+          </div>
+          {note && <p role="status" className="cart-note">{note}</p>}
+          <button type="submit" disabled={saving} className="rail-btn">{saving ? "Saving…" : "Save profile"}</button>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -322,7 +629,7 @@ function ChatView({ session, onSignOut }: { session: Session; onSignOut: () => v
     () =>
       new DefaultChatTransport({
         api: "/api/genie",
-        headers: () => ({ Authorization: `Bearer ${session.token}` }),
+        headers: () => authHeaders(session),
       }),
     [session.token],
   );
@@ -340,7 +647,7 @@ function ChatView({ session, onSignOut }: { session: Session; onSignOut: () => v
 
   const refreshCart = useCallback(async () => {
     try {
-      const res = await fetch("/api/cart", { headers: { Authorization: `Bearer ${session.token}` } });
+      const res = await fetch("/api/cart", { headers: authHeaders(session) });
       if (res.status === 401) {
         setCartNote("Session expired — please sign in again.");
         return;
@@ -418,7 +725,7 @@ function ChatView({ session, onSignOut }: { session: Session; onSignOut: () => v
     try {
       const res = await fetch("/api/genie", {
         method: "POST",
-        headers: { "content-type": "application/json", Authorization: `Bearer ${session.token}` },
+        headers: authHeaders(session, { "content-type": "application/json" }),
         body: JSON.stringify({ confirmationId: showPreview.confirmationId }),
       });
       const data = await res.json();
@@ -447,8 +754,9 @@ function ChatView({ session, onSignOut }: { session: Session; onSignOut: () => v
         </div>
         <div className="rail-profile">
           <b>{session.city}</b> · {session.diet}<br />
-          Tasting session
+          {session.kind === "account" ? `Account · ${session.email ?? ""}` : "Tasting session"}
         </div>
+        {session.kind === "account" && <RailProfileEditor session={session} />}
         <div className="rail-spacer" />
         <nav aria-label="Session actions">
           <button className="rail-btn danger" onClick={onSignOut}>Sign out</button>

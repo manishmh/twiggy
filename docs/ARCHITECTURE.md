@@ -60,10 +60,13 @@ Never trust the LLM, client-supplied prices/totals/user IDs, or descriptive text
 If cart contents, quantities, prices, or relevant profile constraints change, require a new preview. If total exceeds ₹2,000, require explicit renewed confirmation for that amount.
 
 ## Authentication
-- Standard user flows use the chosen managed auth solution.
-- `/api/eval/token` is a dedicated challenge contract that creates a fresh isolated user/profile and returns a token accepted by the MCP bearer-auth path.
+- **One identity spine.** Every caller — eval-token users, Better Auth accounts, and (reserved) Managed Neon Auth JWTs — resolves to one `EvalUser` id. Commerce, carts, orders, confirmations, and MCP authorization only ever see that id. No second user system exists.
+- **Accounts (Better Auth).** Email/password signup and login go through Better Auth 1.7 (`lib/auth.ts`, Prisma adapter on Neon, scrypt-hashed credentials in its own tables). A `databaseHooks.user.create.after` hook provisions the linked `EvalUser` (`managedSub` = Better Auth user id, default profile), so a brand-new account can order immediately. Sessions are HTTP-only cookies; `/api/genie`, `/api/cart`, and `/api/profile` accept them via `resolveAppUser`, which maps the session to the `EvalUser`. Logout revokes the server session.
+- **Eval tokens.** `/api/eval/token` is the dedicated challenge contract: it creates a fresh isolated user/profile and returns `{"token"}`. The opaque bearer token (sha256-hashed at rest, revocable) is accepted by `/mcp` (bearer-only), `/api/genie`, `/api/cart`, and `/api/profile`. The contract is unchanged and covered by tests.
+- **Managed Neon Auth JWTs** (if ever enabled) map through the same `managedSub` link; `verifyManagedJwt` validates against the JWKS URL. No provisioning UI exists for that path yet.
+- **Profiles.** Delivery address, diet, allergens, and budget live on `EvalUser` and are readable/writable only by the owning user (`GET`/`PATCH /api/profile`, same validation as token issuance). Changing profile never touches another user's data.
 - Validate bearer tokens server-side and derive the user identity from verified claims. Do not treat the existence of a token string as proof of identity.
-- Keep `.env` and provider secrets private. Use `.env.example` only for variable names and safe placeholders.
+- Keep `.env` and provider secrets private. Use `.env.example` only for variable names and safe placeholders. `BETTER_AUTH_SECRET` (session signing) must be set in every deployment; all auth cookies are `httpOnly` + `secure` in production.
 
 ## Deployment shape
 Prefer one deployable app/service initially if it meets the remote MCP transport and runtime requirements. Avoid adding separate deployments, queues, Redis, or background infrastructure unless needed. The order simulator can be a simple documented mechanism that advances states reliably; it must not imply real delivery integrations.
