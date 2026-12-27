@@ -27,14 +27,15 @@
    (--font-display / --font-mono are set on <html> by next/font.) */
 .tg-h1, .tg-h2, .onboard-card h1, .brand-name, .welcome h3, .chat-head h2,
 .tg-marquee-item, .tg-rotate-word, .tg-footer-tagline, .tg-card h3, .tg-step h3,
-.preview-card h4 {
+.preview-card h4, .tg-stats dt {
   font-family: var(--font-display), Georgia, serif;
   font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 0, "WONK" 0;
 }
 
 .tg-pill, .tg-kicker, .tg-footer-title, .tg-card-label, .tg-card-n, .tg-step-n,
 .tg-preview-rest, .tg-preview-tag, .fprice, .tool-chip, .chat-head .ctx,
-.field-label, .tg-stats dt {
+.field-label {
   font-family: var(--font-mono), ui-monospace, monospace;
 }
 
@@ -96,13 +97,14 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 
 .brand-name {
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 .brand-name span { color: var(--accent); }
 
 .onboard-card h1 {
   font-size: 30px;
+  font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.02em;
   margin: 14px 0 8px;
@@ -302,7 +304,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
   align-items: center;
   gap: 10px;
 }
-.chat-head h2 { margin: 0; font-size: 17px; letter-spacing: -0.01em; }
+.chat-head h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .chat-head .ctx {
   font-size: 12.5px;
   color: var(--muted);
@@ -323,7 +325,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 }
 
 .welcome { text-align: center; padding: 26px 10px 8px; }
-.welcome h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -0.01em; }
+.welcome h3 { margin: 0 0 6px; font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
 .welcome p { color: var(--muted); margin: 0 0 16px; }
 .suggest { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .suggest button {
@@ -434,7 +436,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
   background: #fff8f4;
   padding: 14px 16px;
 }
-.preview-card h4 { margin: 0 0 4px; font-size: 15px; }
+.preview-card h4 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
 .preview-card ul { margin: 8px 0; padding-left: 20px; font-size: 14px; }
 .preview-meta { color: var(--muted); font-size: 13px; display: grid; gap: 2px; margin-bottom: 10px; }
 .preview-card .cta { margin-top: 10px; }
@@ -622,7 +624,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-.ob-diet-label { font-size: 16px; font-weight: 800; color: var(--ink); }
+.ob-diet-label { font-size: 16px; font-weight: 700; color: var(--ink); }
 .ob-diet-card[aria-pressed="true"] .ob-diet-label { color: var(--accent-deep); }
 .ob-diet-hint { font-size: 13px; color: var(--muted); line-height: 1.45; }
 .ob-review { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
@@ -703,7 +705,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
   color: var(--ink);
   margin-right: auto;
 }
-.tg-logo .brand-name { font-size: 20px; }
+.tg-logo .brand-name { font-size: 24px; }
 .tg-nav-links { display: flex; gap: 4px; }
 .tg-nav-link {
   color: var(--muted);
@@ -814,8 +816,9 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 }
 .tg-h1 {
   font-size: clamp(2.4rem, 7vw, 5.2rem);
+  font-weight: 500;
   line-height: 1.02;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   margin: 0;
   max-width: 16ch;
   text-wrap: balance;
@@ -880,7 +883,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
   padding: 24px 0 0;
   border-top: 1px solid var(--line);
 }
-.tg-stats dt { font-size: 26px; font-weight: 800; letter-spacing: -0.01em; }
+.tg-stats dt { font-size: 30px; font-weight: 400; letter-spacing: -0.01em; }
 .tg-stats dd { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
 
 .tg-strip { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow: hidden; padding: 16px 0; }
@@ -901,12 +904,14 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 .tg-kicker-light { color: #f6a04a; }
 .tg-h2 {
   font-size: clamp(1.8rem, 4vw, 3rem);
+  font-weight: 400;
   letter-spacing: -0.02em;
   line-height: 1.08;
   margin: 12px 0 0;
   text-wrap: balance;
   max-width: 22ch;
 }
+.tg-final .tg-h2 { font-weight: 500; }
 .tg-h2-light { color: #fbf7ee; }
 .tg-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 40px; }
 .tg-card {
@@ -930,7 +935,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
   color: var(--accent-deep);
 }
 .tg-card-n { font-size: 12px; color: var(--faint); }
-.tg-card h3 { font-size: 22px; margin: 44px 0 0; letter-spacing: -0.01em; }
+.tg-card h3 { font-size: 22px; font-weight: 600; margin: 44px 0 0; letter-spacing: -0.01em; }
 .tg-card p { color: var(--muted); line-height: 1.6; font-size: 15px; flex: 1; }
 .tg-card-cta { color: var(--ink); font-weight: 700; font-size: 14.5px; margin-top: 18px; }
 .tg-card:hover .tg-card-cta { color: var(--accent-deep); }
@@ -940,7 +945,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 .tg-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 44px; }
 .tg-step { background: #2f2619; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 18px; padding: 28px 24px; }
 .tg-step-n { font-size: 13px; color: #f6a04a; font-weight: 800; }
-.tg-step h3 { font-size: 21px; margin: 14px 0 0; }
+.tg-step h3 { font-size: 21px; font-weight: 600; margin: 14px 0 0; }
 .tg-step p { color: rgba(243, 237, 226, 0.72); line-height: 1.6; font-size: 14.5px; }
 
 .tg-promise { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
@@ -1050,7 +1055,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
   grid-template-columns: 1.4fr 1fr 1fr 1fr;
   gap: 36px;
 }
-.tg-footer .brand-name { font-size: 22px; }
+.tg-footer .brand-name { font-size: 30px; }
 .tg-footer .brand-name span { color: #ff8a5c; }
 .tg-footer-blurb { color: rgba(243, 237, 226, 0.65); font-size: 14.5px; line-height: 1.6; max-width: 32ch; }
 .tg-footer-title {
